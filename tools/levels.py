@@ -329,6 +329,32 @@ def _lesson_tasks(words: List[Tuple[str, str]], pool: List[str], seed: str) -> L
     return tasks
 
 
+def _lesson_rule(
+    unit_title: str,
+    chunk: List[Tuple[str, str]],
+    unit_rule: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Теория урока: точный список слов, которые будут в практике, + заметка юнита."""
+    paragraphs: List[str] = [
+        "Разбери эти %d слов — именно они будут в заданиях ниже:" % len(chunk)
+    ]
+    examples: List[str] = []
+    if unit_rule:
+        tip_title = unit_rule.get("title")
+        tip_p = list(unit_rule.get("p") or [])
+        if tip_title and tip_p:
+            paragraphs.append("%s: %s" % (tip_title, " ".join(tip_p)))
+        elif tip_p:
+            paragraphs.extend(tip_p)
+        examples = list(unit_rule.get("ex") or [])
+    return {
+        "title": "Слова урока · %s" % unit_title,
+        "p": paragraphs,
+        "rows": [[sk, ru] for sk, ru in chunk],
+        "ex": examples,
+    }
+
+
 # --------------------------------------------------------------------------- #
 # Сборка курсов
 # --------------------------------------------------------------------------- #
@@ -370,6 +396,7 @@ def build_level_courses(source: Path) -> Tuple[List[Dict[str, Any]], List[Dict[s
                 seq += 1
                 lesson_id = "%s-%02d" % (LEVEL_PREFIX[level], seq)
                 tasks = _lesson_tasks(chunk, pool, "%s:%s" % (lesson_id, level))
+                unit_rule = RULES.get("%s-%d" % (level, num))
                 lesson = {
                     "id": lesson_id,
                     "unit": n,
@@ -377,7 +404,7 @@ def build_level_courses(source: Path) -> Tuple[List[Dict[str, Any]], List[Dict[s
                     "level": level,
                     "title": "%s · %d" % (unit_plan["title"], part),
                     "sub": "%d слов · выбор, набор, пары" % len(chunk),
-                    "rule": RULES.get("%s-%d" % (level, num)),
+                    "rule": _lesson_rule(unit_plan["title"], chunk, unit_rule),
                     "tasks": tasks,
                 }
                 lessons.append(lesson)

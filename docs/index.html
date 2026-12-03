@@ -606,15 +606,39 @@ textarea.input-field { resize: vertical; min-height: 96px; line-height: 1.45; }
   gap: 6px; margin: 12px 0;
 }
 .b1-tab {
-  padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 650;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 9px 4px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); font-size: 11.5px; font-weight: 650;
   cursor: pointer; text-align: center; transition: all .18s ease;
 }
+.b1-tab .t-ico { font-size: 16px; line-height: 1; }
 .b1-tab.active {
   background: linear-gradient(135deg, #4f8cff, #7c5cff);
   border-color: transparent; color: #fff;
   box-shadow: 0 6px 16px rgba(79, 140, 255, .32);
 }
+.b1-action-step {
+  display: flex; align-items: center; gap: 10px; padding: 11px 12px; margin: 8px 0;
+  border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04);
+}
+.b1-action-step.done {
+  border-color: rgba(52, 211, 153, .45); background: rgba(52, 211, 153, .10);
+}
+.b1-step-chk {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.b1-step-body { flex: 1; min-width: 0; }
+.b1-step-body b { display: block; font-size: 13.5px; line-height: 1.3; }
+.b1-step-body span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.b1-step-go {
+  flex: 0 0 auto; padding: 7px 11px; border-radius: 10px; border: none;
+  background: linear-gradient(135deg, #4f8cff, #7c5cff); color: #fff;
+  font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.b1-step-go:active { transform: scale(.95); }
 .b1-stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .b1-stage {
   background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
@@ -1112,12 +1136,17 @@ async function screenUnits() {
   }
 }
 
+let navBusy = false;
 async function openLesson(id) {
+  if (navBusy) return;
+  navBusy = true;
   try {
     const lesson = await apiFetch('/api/lesson/' + encodeURIComponent(id));
     screenLesson(lesson);
   } catch (e) {
     showNoConn(function () { openLesson(id); });
+  } finally {
+    navBusy = false;
   }
 }
 
@@ -1369,6 +1398,8 @@ function attachMatchHandlers(task) {
           + `<button class="btn" id="matchNext">Дальше →</button>`;
         const nb = document.getElementById('matchNext');
         if (nb) nb.onclick = function () {
+          if (nb.disabled || (runner && runner.busy)) return;
+          nb.disabled = true;
           haptic();
           m.current += 1;
           if (m.current >= m.pairs.length) submitMatch(task);
@@ -1384,15 +1415,28 @@ async function submitMatch(task) {
 }
 
 async function submitAnswer(task, answerValue) {
+  if (!runner || runner.busy) return;
+  runner.busy = true;
+  app.querySelectorAll('button').forEach(function (b) {
+    if (b.id !== 'quitBtn') b.disabled = true;
+  });
   try {
     const res = await apiFetch('/api/answer', {
       method: 'POST',
       body: JSON.stringify({ lesson_id: runner.lessonId, task_i: runner.idx, answer: answerValue })
     });
+    runner.busy = false;
     showFeedback(task, res);
   } catch (e) {
-    if (e.message === 'stale') toast('Задание уже проверено. Нажми «Дальше».');
-    else showNoConn(function () { submitAnswer(task, answerValue); });
+    runner.busy = false;
+    if (e.message === 'stale') {
+      runner.idx += 1;
+      if (runner.idx >= runner.tasks.length) finishRunner();
+      else screenRunner();
+    } else {
+      app.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+      showNoConn(function () { submitAnswer(task, answerValue); });
+    }
   }
 }
 
@@ -1409,20 +1453,23 @@ function showFeedback(task, res) {
     html += `<div style="margin-top:6px;">Потерянные диакритики: <b>${res.missing_accents.map(esc).join(' ')}</b></div>`;
   }
   html += `<div class="row-gap" style="margin-top:12px;">
-      <button class="btn ghost" id="speakBtn">🔊</button>
-      <button class="btn secondary" id="retryBtn">🔁 Ещё</button>
+      <button class="btn ghost" id="speakBtn">🔊 Озвучить</button>
     </div>
     <button class="btn" id="nextBtn">Дальше →</button>
   </div>`;
   render(html);
   document.getElementById('speakBtn').onclick = function () { haptic(); playSpeech(res.expected || res.given); };
+  let advancing = false;
   document.getElementById('nextBtn').onclick = function () {
+    if (advancing || !runner) return;
+    advancing = true;
+    const btn = document.getElementById('nextBtn');
+    if (btn) btn.disabled = true;
     haptic();
     runner.idx += 1;
     if (runner.idx >= runner.tasks.length) finishRunner();
     else screenRunner();
   };
-  document.getElementById('retryBtn').onclick = function () { haptic(); screenRunner(); };
 }
 
 async function playSpeech(text) {
@@ -1443,6 +1490,8 @@ async function playSpeech(text) {
 }
 
 async function finishRunner() {
+  if (!runner || runner.finishing) return;
+  runner.finishing = true;
   const lessonId = runner.lessonId || 'drill';
   try {
     const res = await apiFetch('/api/lesson/' + encodeURIComponent(lessonId) + '/finish', { method: 'POST' });
@@ -2103,10 +2152,10 @@ function renderB1() {
       <div class="pill">🎯 ${esc(d.readiness_pct)}%</div>
     </div>
     <div class="b1-tabs">
-      <button class="b1-tab ${b1Tab === 'plan' ? 'active' : ''}" data-b1tab="plan">📅 План</button>
-      <button class="b1-tab ${b1Tab === 'fast' ? 'active' : ''}" data-b1tab="fast">⚡ 80/20</button>
-      <button class="b1-tab ${b1Tab === 'sim' ? 'active' : ''}" data-b1tab="sim">🎭 Симулятор</button>
-      <button class="b1-tab ${b1Tab === 'gaps' ? 'active' : ''}" data-b1tab="gaps">🔍 Пробелы</button>
+      <button class="b1-tab ${b1Tab === 'plan' ? 'active' : ''}" data-b1tab="plan"><span class="t-ico">📅</span><span>План</span></button>
+      <button class="b1-tab ${b1Tab === 'fast' ? 'active' : ''}" data-b1tab="fast"><span class="t-ico">⚡</span><span>80/20</span></button>
+      <button class="b1-tab ${b1Tab === 'sim' ? 'active' : ''}" data-b1tab="sim"><span class="t-ico">🎭</span><span>Симулятор</span></button>
+      <button class="b1-tab ${b1Tab === 'gaps' ? 'active' : ''}" data-b1tab="gaps"><span class="t-ico">🔍</span><span>Пробелы</span></button>
     </div>`;
 
   if (b1Tab === 'plan') html += renderB1Plan(d);
@@ -2132,13 +2181,62 @@ function renderB1() {
 
 function renderB1Plan(d) {
   const chk = getB1Checklist();
-  const checks = [
-    { id: 'lessons', label: 'Пройти ' + d.pace_lessons + ' ур. по плану дня (~25 мин)' },
-    { id: 'words', label: 'Повторить и выучить ' + d.pace_words + ' слов в SRS (~10 мин)' },
-    { id: 'sim', label: 'Пройти 2 ситуации в Симуляторе или Детектор (~5 мин)' },
-    { id: 'speak', label: 'Сказать 5 фраз о своём дне вслух по-словацки (~5 мин)' },
+  const day1 = (d.week_plan || [])[0] || {};
+  const firstLesson = (day1.lessons || [])[0] || null;
+
+  let html = '';
+  if (firstLesson) {
+    html += `<button class="btn" id="b1StartToday">🚀 Начать занятие дня · ${esc(firstLesson.level)} ${esc(firstLesson.title)}</button>`;
+  } else {
+    html += `<button class="btn" id="b1StartSimHero">🚀 Начать тренировку в Симуляторе</button>`;
+  }
+
+  const steps = [
+    {
+      id: 'lessons',
+      title: '1. Уроки дня (' + d.pace_lessons + ' шт. · ~25 мин)',
+      sub: firstLesson ? firstLesson.level + ' · ' + firstLesson.title : 'Пройди уроки по плану',
+      btn: '▶ Урок',
+      action: firstLesson ? ('lesson:' + firstLesson.id) : 'units',
+    },
+    {
+      id: 'words',
+      title: '2. Слова в SRS (' + d.pace_words + ' слов · ~10 мин)',
+      sub: d.words_due ? (d.words_due + ' на повторение сегодня') : 'Открой словарь и добавь слова',
+      btn: '🔤 Слова',
+      action: 'vocab',
+    },
+    {
+      id: 'sim',
+      title: '3. Симулятор ошибок (~5 мин)',
+      sub: 'Реальные ситуации с наводящими вопросами',
+      btn: '🎭 Старт',
+      action: 'tab:sim',
+    },
+    {
+      id: 'gaps',
+      title: '4. Детектор пробелов (~5 мин)',
+      sub: '5 каверзных вопросов без поблажек',
+      btn: '🔍 Тест',
+      action: 'tab:gaps',
+    },
   ];
-  let html = `<div class="card">
+
+  html += `<div class="card"><h3>Что делать сегодня (~45 мин)</h3>`;
+  steps.forEach(function (s) {
+    const isDone = !!chk[s.id];
+    html += `<div class="b1-action-step ${isDone ? 'done' : ''}">
+      <button class="b1-step-chk" data-b1chk="${esc(s.id)}">${isDone ? '✅' : ''}</button>
+      <div class="b1-step-body">
+        <b>${esc(s.title)}</b>
+        <span>${esc(s.sub)}</span>
+      </div>
+      <button class="b1-step-go" data-b1go="${esc(s.action)}">${esc(s.btn)}</button>
+    </div>`;
+  });
+  html += `</div>`;
+
+  html += `<div class="card">
     <div class="level-head"><span>Готовность к слабому B1</span><span>${esc(d.readiness_pct)}%</span></div>
     <div class="progress"><div style="width:${d.readiness_pct}%"></div></div>
     <div class="muted" style="font-size:12.5px;">Уроки: ${esc(d.lessons_done)} / ${esc(d.lessons_total)} · Слова: ${esc(d.words_active)} / ${esc(d.words_target)}</div>
@@ -2147,15 +2245,6 @@ function renderB1Plan(d) {
     html += `<div class="b1-stage"><b>${esc(st.name)}</b><span>${esc(st.done)} / ${esc(st.total)}</span></div>`;
   });
   html += `</div></div>`;
-
-  html += `<div class="card"><h3>Чек-лист на сегодня (~45 мин)</h3>`;
-  checks.forEach(function (c) {
-    const isDone = !!chk[c.id];
-    html += `<div class="b1-check ${isDone ? 'done' : ''}" data-b1chk="${esc(c.id)}">
-      <span>${isDone ? '✅' : '⬜'}</span><span>${esc(c.label)}</span>
-    </div>`;
-  });
-  html += `</div>`;
 
   html += `<div class="card"><h3>Персональный план на 7 дней</h3>
     <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Собран по твоим непройденным урокам A1 → A2 → B1.</div>`;
@@ -2322,6 +2411,29 @@ function renderB1Gaps() {
 }
 
 function attachB1Handlers() {
+  const startToday = document.getElementById('b1StartToday');
+  if (startToday) startToday.onclick = function () {
+    haptic();
+    const day1 = (b1Data && b1Data.week_plan && b1Data.week_plan[0]) || {};
+    const first = (day1.lessons || [])[0];
+    if (first) openLesson(first.id);
+    else screenUnits();
+  };
+  const startSimHero = document.getElementById('b1StartSimHero');
+  if (startSimHero) startSimHero.onclick = function () { haptic(); b1Tab = 'sim'; renderB1(); };
+
+  app.querySelectorAll('[data-b1go]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      const act = btn.getAttribute('data-b1go') || '';
+      if (act.indexOf('lesson:') === 0) openLesson(act.slice(7));
+      else if (act === 'units') screenUnits();
+      else if (act === 'vocab') screenVocab('dict');
+      else if (act === 'tab:sim') { b1Tab = 'sim'; renderB1(); }
+      else if (act === 'tab:gaps') { b1Tab = 'gaps'; loadB1Gaps(); }
+    };
+  });
+
   app.querySelectorAll('[data-b1chk]').forEach(function (el) {
     el.onclick = function () {
       haptic('ok');
