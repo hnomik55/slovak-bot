@@ -569,6 +569,100 @@ textarea.input-field { resize: vertical; min-height: 96px; line-height: 1.45; }
   text-align: center;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* --- Маршрут до B1 (главный экран + хаб) --- */
+.b1-banner {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  margin-top: 14px; padding: 16px; border-radius: 20px;
+  border: 1px solid rgba(139, 92, 246, .42);
+  background:
+    radial-gradient(220px 110px at 100% 0%, rgba(139, 92, 246, .28), transparent 72%),
+    radial-gradient(200px 100px at 0% 100%, rgba(52, 211, 153, .16), transparent 70%),
+    linear-gradient(155deg, rgba(79, 140, 255, .16), rgba(18, 28, 52, .75));
+  color: var(--text); box-shadow: 0 14px 32px rgba(24, 36, 78, .42);
+  transition: transform .16s ease, border-color .2s ease;
+}
+.b1-banner:active { transform: scale(.98); }
+.b1-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.b1-banner-title { font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
+.b1-badge {
+  font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+  background: rgba(52, 211, 153, .18); border: 1px solid rgba(52, 211, 153, .40);
+  color: #6ee7b7; white-space: nowrap;
+}
+.b1-badge.locked {
+  background: rgba(251, 191, 36, .18); border-color: rgba(251, 191, 36, .45);
+  color: #fcd34d;
+}
+.b1-banner-sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+.b1-banner-meta {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: #b9cdf8; margin-top: 8px; font-weight: 600;
+}
+.b1-tabs {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px; margin: 12px 0;
+}
+.b1-tab {
+  padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 650;
+  cursor: pointer; text-align: center; transition: all .18s ease;
+}
+.b1-tab.active {
+  background: linear-gradient(135deg, #4f8cff, #7c5cff);
+  border-color: transparent; color: #fff;
+  box-shadow: 0 6px 16px rgba(79, 140, 255, .32);
+}
+.b1-stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.b1-stage {
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px; text-align: center;
+}
+.b1-stage b { display: block; font-size: 14px; margin-bottom: 3px; }
+.b1-stage span { font-size: 12px; color: var(--muted); }
+.b1-check {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0;
+  border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .035);
+  cursor: pointer; font-size: 14px; transition: background .16s ease;
+}
+.b1-check.done {
+  border-color: rgba(52, 211, 153, .45); background: rgba(52, 211, 153, .12);
+  color: #a7f3d0; text-decoration: line-through;
+}
+.b1-day {
+  border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 10px 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .025));
+}
+.b1-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.b1-day-num { font-weight: 750; font-size: 14.5px; color: #a8c6ff; }
+.b1-day-min { font-size: 11.5px; color: var(--muted); background: var(--surface); padding: 3px 8px; border-radius: 999px; }
+.b1-note { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+.b1-avoid { font-size: 12.5px; color: #fda4af; margin-top: 6px; line-height: 1.4; }
+.b1-lesson-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.b1-lesson-btn {
+  padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(79, 140, 255, .5);
+  background: rgba(79, 140, 255, .14); color: #dbeafe; font-size: 12.5px; font-weight: 600;
+  cursor: pointer;
+}
+.b1-lesson-btn:active { transform: scale(.96); }
+.b1-pillar {
+  border: 1px solid var(--line); border-radius: 14px; padding: 13px; margin: 9px 0;
+  background: rgba(255, 255, 255, .04);
+}
+.b1-pillar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.b1-pillar-ex {
+  margin-top: 7px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(79, 140, 255, .10); border-left: 3px solid var(--accent);
+  font-size: 13.5px; color: #dbeafe;
+}
+.b1-gap-opt {
+  display: block; width: 100%; text-align: left; padding: 11px 13px; margin: 6px 0;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); font-size: 14px; cursor: pointer;
+}
+.b1-gap-opt.selected {
+  border-color: var(--accent); background: rgba(79, 140, 255, .20); color: #fff; font-weight: 600;
+}
 </style>
 </head>
 <body>
@@ -924,7 +1018,8 @@ async function screenHome() {
         ${tile('bErrors', '⚠️', 'Мои ошибки', 'разбор по тегам')}
         ${tile('bQuiz', '📝', 'Мини-тест', '10 заданий')}
         ${tile('bDrill', '🎯', 'Тренировать ошибки', 'по твоим промахам')}
-      </div>`;
+      </div>
+      ${renderB1Banner(home.b1_sprint)}`;
     app.querySelectorAll('[data-homelevel]').forEach(function (b) {
       b.onclick = function () {
         const code = b.getAttribute('data-homelevel');
@@ -941,6 +1036,12 @@ async function screenHome() {
     document.getElementById('bErrors').onclick = function () { haptic(); screenErrors(); };
     document.getElementById('bQuiz').onclick = function () { haptic(); doQuiz(); };
     document.getElementById('bDrill').onclick = function () { haptic(); doDrill(); };
+    const b1Btn = document.getElementById('bB1Sprint');
+    if (b1Btn) b1Btn.onclick = function () {
+      haptic();
+      if (home.b1_sprint && home.b1_sprint.unlocked) screenB1('plan');
+      else screenB1Locked();
+    };
     setBack(null);
   } catch (e) {
     showNoConn(function () { screenHome(); });
@@ -1851,6 +1952,472 @@ async function doQuiz() {
   } catch (e) {
     showNoConn(function () { doQuiz(); });
   }
+}
+
+// ------------------------------------------------------------------ //
+// Маршрут до слабого B1 до конца февраля
+// ------------------------------------------------------------------ //
+let b1Data = null;
+let b1Tab = 'plan';
+let b1SimIdx = 0;
+let b1SimAttempt = 1;
+let b1SimFeedback = null;
+let b1SimBuffer = '';
+let b1GapQuestions = null;
+let b1GapAnswers = {};
+let b1GapResult = null;
+
+function renderB1Banner(s) {
+  const unlocked = !!(s && s.unlocked);
+  const days = s && s.days_left != null ? s.days_left : 85;
+  const pct = s && s.readiness_pct != null ? s.readiness_pct : 0;
+  const paceL = s && s.pace_lessons ? s.pace_lessons : 2;
+  const paceW = s && s.pace_words ? s.pace_words : 15;
+  return `<button class="b1-banner" id="bB1Sprint">
+    <div class="b1-banner-top">
+      <div class="b1-banner-title">🎯 Маршрут до B1 · Интенсив</div>
+      <span class="b1-badge ${unlocked ? '' : 'locked'}">${unlocked ? '⏳ ' + esc(days) + ' дн.' : '🔒 PRO'}</span>
+    </div>
+    <div class="b1-banner-sub">План на 7 дней · 80/20 · Симулятор ошибок · Детектор пробелов</div>
+    ${unlocked
+      ? `<div class="progress" style="margin:10px 0 4px;"><div style="width:${pct}%"></div></div>
+         <div class="b1-banner-meta">
+           <span>Темп: ${esc(paceL)} ур. + ${esc(paceW)} слов/день · ${esc(pct)}%</span>
+           <span>Открыть →</span>
+         </div>`
+      : `<div class="b1-banner-meta">
+           <span>Учи язык в 2–3 раза быстрее · до конца февраля</span>
+           <span>Открыть по PRO-ключу →</span>
+         </div>`
+    }
+  </button>`;
+}
+
+function screenB1Locked() {
+  render(`
+    <div class="hero">
+      <div>
+        <h1>Маршрут до B1</h1>
+        <div class="sub">Ускоренный режим обучения · тариф PRO</div>
+      </div>
+      <div class="pill">🔒 PRO</div>
+    </div>
+    <div class="card">
+      <h3>Что открывает PRO-ключ</h3>
+      <div class="b1-pillar">
+        <b>📅 Персональный план на 7 дней</b>
+        <div class="b1-note">Собирается из твоих непройденных уроков A1 → A2 → B1 с темпом под дедлайн, чек-листом на 45 мин и правилом «что не делать».</div>
+      </div>
+      <div class="b1-pillar">
+        <b>⚡ Быстрый старт 80/20</b>
+        <div class="b1-note">7 опорных тем, которые дают 80% речи до B1, список лишнего и упражнение «впереди 70% учеников».</div>
+      </div>
+      <div class="b1-pillar">
+        <b>🎭 Симулятор реальных ошибок</b>
+        <div class="b1-note">Реальные ситуации без теории: на первой ошибке даёт наводящий вопрос, а ответ открывает только со 2-й попытки.</div>
+      </div>
+      <div class="b1-pillar">
+        <b>🔍 Детектор скрытых пробелов</b>
+        <div class="b1-note">5 каверзных вопросов, которые сразу показывают дыры в базе без поблажек.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Активировать PRO-ключ</h3>
+      <p class="b1-note">Если у тебя уже есть обычный доступ, PRO-ключ просто добавит ускоренный режим поверх него.</p>
+      <input class="input-field" id="proKeyInput" type="text" placeholder="Вставь PRO-ключ (20 символов)" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button class="btn" id="proKeyBtn">🔑 Разблокировать PRO</button>
+      <div id="proKeyMsg" class="muted" style="margin-top:8px;min-height:20px;font-size:13px;"></div>
+    </div>
+    <button class="btn secondary" id="proBackBtn">⬅️ На главную</button>
+  `);
+  const input = document.getElementById('proKeyInput');
+  const msg = document.getElementById('proKeyMsg');
+  const activate = async function () {
+    const code = (input.value || '').trim();
+    if (!code) { msg.textContent = 'Введи PRO-ключ.'; return; }
+    haptic();
+    msg.textContent = 'Проверяю ключ…';
+    try {
+      const res = await apiFetch('/api/redeem', { method: 'POST', body: JSON.stringify({ code: code }) });
+      if (res.ok && res.license && res.license.pro) {
+        haptic('ok');
+        msg.textContent = res.message || 'PRO-доступ открыт!';
+        cache.home = null;
+        b1Data = null;
+        setTimeout(function () { screenB1('plan'); }, 700);
+      } else if (res.ok) {
+        haptic('warn');
+        msg.textContent = 'Это обычный ключ (база уже активна). Для этого раздела нужен PRO-ключ.';
+      } else {
+        haptic('bad');
+        msg.textContent = res.message || 'Ключ не подошёл.';
+      }
+    } catch (e) {
+      haptic('bad');
+      msg.textContent = String(e && e.message || 'Ключ не подошёл.');
+    }
+  };
+  document.getElementById('proKeyBtn').onclick = activate;
+  input.onkeydown = function (ev) { if (ev.key === 'Enter') activate(); };
+  document.getElementById('proBackBtn').onclick = function () { haptic(); screenHome(); };
+  setBack(function () { screenHome(); });
+}
+
+function b1ChecklistKey() {
+  const d = new Date();
+  return 'b1_chk_' + d.getFullYear() + '_' + (d.getMonth() + 1) + '_' + d.getDate();
+}
+
+function getB1Checklist() {
+  try { return JSON.parse(localStorage.getItem(b1ChecklistKey()) || '{}'); } catch (e) { return {}; }
+}
+
+function toggleB1Check(id) {
+  const st = getB1Checklist();
+  st[id] = !st[id];
+  try { localStorage.setItem(b1ChecklistKey(), JSON.stringify(st)); } catch (e) {}
+}
+
+async function screenB1(tab) {
+  if (tab) b1Tab = tab;
+  try {
+    if (!b1Data) b1Data = await apiFetch('/api/b1/roadmap');
+    renderB1();
+  } catch (e) {
+    if (e && e.message === 'pro_required') { screenB1Locked(); return; }
+    showNoConn(function () { screenB1(b1Tab); });
+  }
+}
+
+function renderB1() {
+  const d = b1Data;
+  if (!d) return;
+  let html = `
+    <div class="hero">
+      <div>
+        <h1>Маршрут до B1</h1>
+        <div class="sub">Цель: до ${esc(d.deadline)} · осталось ${esc(d.days_left)} дн.</div>
+      </div>
+      <div class="pill">🎯 ${esc(d.readiness_pct)}%</div>
+    </div>
+    <div class="b1-tabs">
+      <button class="b1-tab ${b1Tab === 'plan' ? 'active' : ''}" data-b1tab="plan">📅 План</button>
+      <button class="b1-tab ${b1Tab === 'fast' ? 'active' : ''}" data-b1tab="fast">⚡ 80/20</button>
+      <button class="b1-tab ${b1Tab === 'sim' ? 'active' : ''}" data-b1tab="sim">🎭 Симулятор</button>
+      <button class="b1-tab ${b1Tab === 'gaps' ? 'active' : ''}" data-b1tab="gaps">🔍 Пробелы</button>
+    </div>`;
+
+  if (b1Tab === 'plan') html += renderB1Plan(d);
+  else if (b1Tab === 'fast') html += renderB1Fast(d.fast_track || {});
+  else if (b1Tab === 'sim') html += renderB1Sim(d.scenarios || []);
+  else if (b1Tab === 'gaps') html += renderB1Gaps();
+
+  html += `<button class="btn secondary" id="b1HomeBtn" style="margin-top:14px;">⬅️ На главную</button>`;
+  render(html);
+
+  app.querySelectorAll('[data-b1tab]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      b1Tab = btn.getAttribute('data-b1tab');
+      if (b1Tab === 'gaps' && !b1GapQuestions) { loadB1Gaps(); return; }
+      renderB1();
+    };
+  });
+  document.getElementById('b1HomeBtn').onclick = function () { haptic(); b1Data = null; screenHome(); };
+  attachB1Handlers();
+  setBack(function () { b1Data = null; screenHome(); });
+}
+
+function renderB1Plan(d) {
+  const chk = getB1Checklist();
+  const checks = [
+    { id: 'lessons', label: 'Пройти ' + d.pace_lessons + ' ур. по плану дня (~25 мин)' },
+    { id: 'words', label: 'Повторить и выучить ' + d.pace_words + ' слов в SRS (~10 мин)' },
+    { id: 'sim', label: 'Пройти 2 ситуации в Симуляторе или Детектор (~5 мин)' },
+    { id: 'speak', label: 'Сказать 5 фраз о своём дне вслух по-словацки (~5 мин)' },
+  ];
+  let html = `<div class="card">
+    <div class="level-head"><span>Готовность к слабому B1</span><span>${esc(d.readiness_pct)}%</span></div>
+    <div class="progress"><div style="width:${d.readiness_pct}%"></div></div>
+    <div class="muted" style="font-size:12.5px;">Уроки: ${esc(d.lessons_done)} / ${esc(d.lessons_total)} · Слова: ${esc(d.words_active)} / ${esc(d.words_target)}</div>
+    <div class="b1-stage-grid">`;
+  (d.stages || []).forEach(function (st) {
+    html += `<div class="b1-stage"><b>${esc(st.name)}</b><span>${esc(st.done)} / ${esc(st.total)}</span></div>`;
+  });
+  html += `</div></div>`;
+
+  html += `<div class="card"><h3>Чек-лист на сегодня (~45 мин)</h3>`;
+  checks.forEach(function (c) {
+    const isDone = !!chk[c.id];
+    html += `<div class="b1-check ${isDone ? 'done' : ''}" data-b1chk="${esc(c.id)}">
+      <span>${isDone ? '✅' : '⬜'}</span><span>${esc(c.label)}</span>
+    </div>`;
+  });
+  html += `</div>`;
+
+  html += `<div class="card"><h3>Персональный план на 7 дней</h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Собран по твоим непройденным урокам A1 → A2 → B1.</div>`;
+  (d.week_plan || []).forEach(function (day) {
+    html += `<div class="b1-day">
+      <div class="b1-day-head">
+        <span class="b1-day-num">День ${esc(day.day)} · ${esc(day.focus)}</span>
+        <span class="b1-day-min">${esc(day.minutes)} мин</span>
+      </div>
+      <div style="font-size:14px;font-weight:600;">${esc(day.task)}</div>`;
+    if (day.lessons && day.lessons.length) {
+      html += `<div class="b1-lesson-chips">`;
+      day.lessons.forEach(function (l) {
+        html += `<button class="b1-lesson-btn" data-openlesson="${esc(l.id)}">▶ ${esc(l.level)} · ${esc(l.title)}</button>`;
+      });
+      html += `</div>`;
+    }
+    html += `<div class="b1-note">✅ <b>Критерий:</b> ${esc(day.criterion)}</div>
+      <div class="b1-avoid">🚫 <b>Не делай:</b> ${esc(day.avoid)}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderB1Fast(ft) {
+  let html = `<div class="card">
+    <h3>7 опорных тем (дают 80% живого B1)</h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Без лишней теории — только то, что сразу работает в речи и на тесте.</div>`;
+  (ft.pillars || []).forEach(function (p) {
+    html += `<div class="b1-pillar">
+      <div class="b1-pillar-head">
+        <b>${esc(p.n)}. ${esc(p.title)}</b>
+        <span class="b1-day-min">${esc(p.level)}</span>
+      </div>
+      <div class="b1-note">${esc(p.core)}</div>
+      <div class="b1-pillar-ex">${esc(p.example)}</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  if (ft.ignore && ft.ignore.length) {
+    html += `<div class="card"><h3>🚫 Что полностью игнорировать до B1</h3>`;
+    ft.ignore.forEach(function (item) {
+      html += `<div class="b1-note" style="padding:5px 0;border-bottom:1px solid var(--line);">• ${esc(item)}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (ft.drill_70) {
+    html += `<div class="card"><h3>🔥 ${esc(ft.drill_70.title)}</h3>`;
+    (ft.drill_70.steps || []).forEach(function (s, idx) {
+      html += `<div class="b1-note" style="padding:5px 0;"><b>${idx + 1}.</b> ${esc(s)}</div>`;
+    });
+    html += `<button class="btn" id="b1GoCards" style="margin-top:10px;">🔤 Открыть «Мои карточки»</button></div>`;
+  }
+  return html;
+}
+
+function renderB1Sim(scenarios) {
+  if (!scenarios.length) return `<div class="card">${emptyBlock('🎭', 'Сценариев пока нет', '')}</div>`;
+  if (b1SimIdx >= scenarios.length) b1SimIdx = 0;
+  const sc = scenarios[b1SimIdx];
+  let html = `<div class="card">
+    <div class="b1-day-head">
+      <span class="b1-day-num">${esc(sc.category)} · ${esc(sc.level)}</span>
+      <span class="b1-day-min">${b1SimIdx + 1} / ${scenarios.length}</span>
+    </div>
+    <p style="font-size:14.5px;">${esc(sc.situation)}</p>
+    <div class="b1-pillar-ex"><b>${esc(sc.prompt)}</b></div>
+    <input class="input-field" id="b1SimInput" type="text" value="${esc(b1SimBuffer)}" placeholder="Напиши ответ по-словацки…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <div class="kb-grid">`;
+  SK_LETTERS.forEach(function (ch) {
+    html += `<button class="kb-key" data-simletter="${esc(ch)}">${esc(ch)}</button>`;
+  });
+  html += `<button class="kb-key" data-simletter=" ">␣</button>
+    <button class="kb-key" data-simletter="__back__">⌫</button>
+    </div>
+    <div class="row-gap">
+      <button class="btn" id="b1SimSend">Проверить</button>
+      <button class="btn secondary" id="b1SimNext">Следующая →</button>
+    </div>
+  </div>`;
+
+  if (b1SimFeedback) {
+    const fb = b1SimFeedback;
+    const cls = fb.ok ? 'ok' : (fb.reveal ? 'bad' : 'warn');
+    html += `<div class="card feedback ${cls}">`;
+    if (!fb.reveal) {
+      html += `<div class="result-label">🤔 Попробуй ещё раз</div>
+        <p style="font-size:14.5px;">${esc(fb.hint)}</p>
+        <div class="muted" style="font-size:12px;">Ответ покажу только после 2-й попытки — так запоминается в 3 раза быстрее.</div>`;
+    } else {
+      html += `<div class="result-label">${fb.ok ? '✅ Отлично!' : '❌ Разбор'}</div>
+        <p>${esc(fb.message || '')}</p>
+        <div class="b1-pillar-ex"><b>${esc(fb.expected)}</b></div>
+        <p class="b1-note">${esc(fb.rule || '')}</p>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+async function loadB1Gaps() {
+  try {
+    const res = await apiFetch('/api/b1/gaps');
+    b1GapQuestions = res.questions || [];
+    b1GapAnswers = {};
+    b1GapResult = null;
+    renderB1();
+  } catch (e) {
+    showNoConn(function () { loadB1Gaps(); });
+  }
+}
+
+function renderB1Gaps() {
+  if (!b1GapQuestions) {
+    return `<div class="card">
+      <h3>Детектор скрытых пробелов</h3>
+      <p class="b1-note">5 вопросов, которые кажутся простыми, но сразу вскрывают дыры в базе русскоязычных. Без поблажек.</p>
+      <button class="btn" id="b1GapStart" style="margin-top:10px;">🔍 Запустить проверку</button>
+    </div>`;
+  }
+  if (b1GapResult) {
+    const r = b1GapResult;
+    let html = `<div class="card">
+      <div class="b1-day-head">
+        <h3>Вердикт</h3>
+        <span class="b1-badge">${esc(r.correct)} / ${esc(r.total)}</span>
+      </div>
+      <p style="font-size:14.5px;font-weight:600;">${esc(r.verdict)}</p>
+    </div>`;
+    (r.items || []).forEach(function (it, idx) {
+      html += `<div class="card feedback ${it.ok ? 'ok' : 'bad'}">
+        <div style="font-weight:650;font-size:14px;">${idx + 1}. ${esc(it.prompt)}</div>
+        <div class="b1-note">Твой ответ: <b>${esc(it.chosen || '—')}</b></div>`;
+      if (!it.ok) {
+        html += `<div class="b1-note">Правильно: <b style="color:#6ee7b7;">${esc(it.expected)}</b></div>
+          <div class="b1-avoid">Пробел: ${esc(it.gap)}</div>
+          <button class="b1-lesson-btn" style="margin-top:8px;" data-fixlevel="${esc(it.fix_level)}">📚 Перейти к урокам ${esc(it.fix_level)}</button>`;
+      }
+      html += `</div>`;
+    });
+    html += `<button class="btn" id="b1GapRestart">🔄 Новые 5 вопросов</button>`;
+    return html;
+  }
+
+  let html = `<div class="card"><h3>Ответь на 5 вопросов без подсказок</h3>`;
+  b1GapQuestions.forEach(function (q, idx) {
+    const picked = b1GapAnswers[q.id];
+    html += `<div class="b1-day">
+      <div class="b1-day-head">
+        <span class="b1-day-num">Вопрос ${idx + 1}</span>
+        <span class="b1-day-min">${esc(q.level)}</span>
+      </div>
+      <div style="font-size:14.5px;font-weight:600;margin-bottom:8px;">${esc(q.prompt)}</div>`;
+    (q.options || []).forEach(function (opt, oi) {
+      html += `<button class="b1-gap-opt ${picked === oi ? 'selected' : ''}" data-gapq="${esc(q.id)}" data-gapo="${oi}">${esc(opt)}</button>`;
+    });
+    html += `</div>`;
+  });
+  html += `<button class="btn" id="b1GapSubmit">Проверить без поблажек</button></div>`;
+  return html;
+}
+
+function attachB1Handlers() {
+  app.querySelectorAll('[data-b1chk]').forEach(function (el) {
+    el.onclick = function () {
+      haptic('ok');
+      toggleB1Check(el.getAttribute('data-b1chk'));
+      renderB1();
+    };
+  });
+  app.querySelectorAll('[data-openlesson]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      openLesson(btn.getAttribute('data-openlesson'));
+    };
+  });
+  const goCards = document.getElementById('b1GoCards');
+  if (goCards) goCards.onclick = function () { haptic(); screenVocab('mine'); };
+
+  const simInput = document.getElementById('b1SimInput');
+  if (simInput) {
+    simInput.addEventListener('input', function () { b1SimBuffer = simInput.value; });
+  }
+  app.querySelectorAll('[data-simletter]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      const ch = btn.getAttribute('data-simletter');
+      if (ch === '__back__') b1SimBuffer = b1SimBuffer.slice(0, -1);
+      else b1SimBuffer += ch;
+      const inp = document.getElementById('b1SimInput');
+      if (inp) inp.value = b1SimBuffer;
+    };
+  });
+  const simSend = document.getElementById('b1SimSend');
+  if (simSend) simSend.onclick = async function () {
+    const inp = document.getElementById('b1SimInput');
+    if (inp) b1SimBuffer = inp.value;
+    if (!b1SimBuffer.trim()) { toast('Напиши ответ по-словацки'); return; }
+    haptic();
+    const sc = (b1Data.scenarios || [])[b1SimIdx];
+    try {
+      const res = await apiFetch('/api/b1/sim/check', {
+        method: 'POST',
+        body: JSON.stringify({ id: sc.id, text: b1SimBuffer, attempt: b1SimAttempt }),
+      });
+      b1SimFeedback = res;
+      if (res.ok) { flash('ok'); haptic('ok'); cache.home = null; }
+      else if (res.reveal) { flash('bad'); haptic('bad'); cache.home = null; }
+      else { b1SimAttempt += 1; flash('warn'); haptic('warn'); }
+      renderB1();
+    } catch (e) {
+      toast('Ошибка проверки');
+    }
+  };
+  const simNext = document.getElementById('b1SimNext');
+  if (simNext) simNext.onclick = function () {
+    haptic();
+    const total = (b1Data.scenarios || []).length || 1;
+    b1SimIdx = (b1SimIdx + 1) % total;
+    b1SimAttempt = 1;
+    b1SimFeedback = null;
+    b1SimBuffer = '';
+    renderB1();
+  };
+
+  const gapStart = document.getElementById('b1GapStart');
+  if (gapStart) gapStart.onclick = function () { haptic(); loadB1Gaps(); };
+  const gapRestart = document.getElementById('b1GapRestart');
+  if (gapRestart) gapRestart.onclick = function () { haptic(); loadB1Gaps(); };
+  app.querySelectorAll('[data-gapq]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      b1GapAnswers[btn.getAttribute('data-gapq')] = parseInt(btn.getAttribute('data-gapo'), 10);
+      renderB1();
+    };
+  });
+  const gapSubmit = document.getElementById('b1GapSubmit');
+  if (gapSubmit) gapSubmit.onclick = async function () {
+    if (Object.keys(b1GapAnswers).length < (b1GapQuestions || []).length) {
+      toast('Ответь на все 5 вопросов');
+      return;
+    }
+    haptic();
+    try {
+      b1GapResult = await apiFetch('/api/b1/gaps/check', {
+        method: 'POST',
+        body: JSON.stringify({ answers: b1GapAnswers }),
+      });
+      cache.home = null;
+      renderB1();
+    } catch (e) {
+      toast('Не удалось проверить');
+    }
+  };
+  app.querySelectorAll('[data-fixlevel]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      const lvl = btn.getAttribute('data-fixlevel');
+      switchLevel(lvl, function () { screenUnits(); });
+    };
+  });
 }
 
 // init

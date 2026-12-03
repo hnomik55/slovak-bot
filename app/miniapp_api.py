@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Blueprint, jsonify, request
 
+from app import b1_sprint
 from app import content as content_mod
 from app import db
 from app import licensing
@@ -102,11 +103,22 @@ def require_user_soft():
     return user_id, None
 
 
+def require_pro():
+    """Как require_user, но дополнительно требует PRO-ключ (Маршрут до B1)."""
+    user_id, error = require_user()
+    if error:
+        return None, error
+    if not licensing.has_pro(user_id):
+        return None, (jsonify({"error": "pro_required"}), 403)
+    return user_id, None
+
+
 def license_info(user_id: int) -> Dict[str, Any]:
     days = licensing.remaining_days(user_id)
     sub = licensing.get_subscription(user_id)
     return {
         "active": licensing.is_active(user_id),
+        "pro": licensing.has_pro(user_id),
         "owner": licensing.is_owner(user_id),
         "plan": (sub or {}).get("plan"),
         "expires_at": (sub or {}).get("expires_at"),
@@ -308,6 +320,7 @@ def api_home():
         "SELECT tag, count FROM error_tags WHERE user_id = ? ORDER BY count DESC LIMIT 6", (user_id,)
     )
     next_lesson = content_mod.next_lesson(user_id)
+    b1_map = b1_sprint.build_roadmap(user_id)
 
     return jsonify(
         {
@@ -333,6 +346,15 @@ def api_home():
                 {"tag": r["tag"], "count": r["count"], "title_ru": TAG_RU.get(r["tag"], r["tag"])}
                 for r in weak
             ],
+            "b1_sprint": {
+                "unlocked": licensing.has_pro(user_id),
+                "days_left": b1_map["days_left"],
+                "readiness_pct": b1_map["readiness_pct"],
+                "pace_lessons": b1_map["pace_lessons"],
+                "pace_words": b1_map["pace_words"],
+                "lessons_done": b1_map["lessons_done"],
+                "lessons_total": b1_map["lessons_total"],
+            },
         }
     )
 
@@ -1064,6 +1086,54 @@ def api_quiz():
         },
     )
     return jsonify({"title": "Мини-тест", "total": len(tasks), "tasks": public_tasks(tasks)})
+
+
+# --------------------------------------------------------------------------- #
+# Маршрут до B1 (план, 80/20, симулятор ошибок, детектор пробелов)
+# --------------------------------------------------------------------------- #
+@bp.get("/b1/roadmap")
+def api_b1_roadmap():
+    user_id, error = require_pro()
+    if error:
+        return error
+    return jsonify(b1_sprint.build_roadmap(user_id))
+
+
+@bp.post("/b1/sim/check")
+def api_b1_sim_check():
+    user_id, error = require_pro()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    scenario_id = str(data.get("id") or "")
+    given = str(data.get("text") or "")
+    attempt = int(data.get("attempt") or 1)
+    if not scenario_id or not given.strip():
+        return jsonify({"error": "bad_request"}), 400
+    res = b1_sprint.check_simulator(user_id, scenario_id, given, attempt)
+    if res is None:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify(res)
+
+
+@bp.get("/b1/gaps")
+def api_b1_gaps():
+    user_id, error = require_pro()
+    if error:
+        return error
+    return jsonify({"questions": b1_sprint.pick_gap_questions(5)})
+
+
+@bp.post("/b1/gaps/check")
+def api_b1_gaps_check():
+    user_id, error = require_pro()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    answers = data.get("answers") or {}
+    if not isinstance(answers, dict) or not answers:
+        return jsonify({"error": "no_answers"}), 400
+    return jsonify(b1_sprint.grade_gap_detector(user_id, answers))
 
 
 # --------------------------------------------------------------------------- #

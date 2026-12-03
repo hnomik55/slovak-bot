@@ -45,7 +45,23 @@ CODE_RE = re.compile(r"^SLOV(-[A-Z0-9]{5}){3}$")
 NEW_CODE_RE = re.compile(r"^[A-Z0-9\-_!@#$%&*+=?.]{20}$")
 
 PLAN_LIFETIME = "lifetime"
+PLAN_PRO = "pro"
 PLAN_TRIAL = "trial"
+
+
+def is_pro_license(row: Optional[Dict[str, Any]]) -> bool:
+    """Ключ относится к ускоренному тарифу PRO (Маршрут до B1)."""
+    if not row:
+        return False
+    note = str(row.get("note") or "").strip().lower()
+    batch = str(row.get("batch") or "").strip().lower()
+    return note == "pro" or note.startswith("pro:") or note.startswith("pro ") or "pro" in batch.split("-")
+
+
+def _plan_name(days: int, pro: bool) -> str:
+    if pro:
+        return PLAN_PRO if days <= 0 else "%s:%dd" % (PLAN_PRO, days)
+    return PLAN_LIFETIME if days <= 0 else "%dd" % days
 
 
 def normalize_code(raw: str) -> str:
@@ -91,6 +107,13 @@ def create_keys(count: int = 1, days: int = 0, note: str = "", batch: str = "") 
         codes.append(code)
     snapshot()
     return codes
+
+
+def create_pro_keys(count: int = 1, days: int = 0, note: str = "", batch: str = "") -> List[str]:
+    """Создаёт ключи тарифа PRO (база + ускоренный маршрут до B1)."""
+    pro_note = ("pro: " + note.strip()) if (note or "").strip() else "pro"
+    pro_batch = batch or "pro"
+    return create_keys(count=count, days=days, note=pro_note, batch=pro_batch)
 
 
 def get_license(code: str) -> Optional[Dict[str, Any]]:
@@ -152,6 +175,17 @@ def is_owner(telegram_id: int) -> bool:
     return telegram_id in CONFIG.admin_ids
 
 
+def has_pro(telegram_id: int) -> bool:
+    """Есть ли доступ к ускоренному тарифу PRO (Маршрут до B1)."""
+    if is_owner(telegram_id) and CONFIG.owner_bypass_license:
+        return True
+    if not is_active(telegram_id):
+        return False
+    sub = get_subscription(telegram_id)
+    plan = str((sub or {}).get("plan") or "").lower()
+    return plan == PLAN_PRO or plan.startswith(PLAN_PRO + ":")
+
+
 def redeem(code: str, telegram_id: int) -> Tuple[bool, str]:
     """Погашает ключ. Возвращает (ok, сообщение для пользователя)."""
     canonical = normalize_code(code)
@@ -166,13 +200,17 @@ def redeem(code: str, telegram_id: int) -> Tuple[bool, str]:
         return False, "Этот ключ уже использован другим человеком."
 
     days = int(row.get("days") or 0)
+    pro = is_pro_license(row)
+    existing_sub = get_subscription(telegram_id)
+    already_pro = str((existing_sub or {}).get("plan") or "").lower().startswith(PLAN_PRO)
+    effective_pro = pro or already_pro
+
     now = datetime.now()
     if days > 0:
         until = (now + timedelta(days=days)).date().isoformat()
-        plan = "%dd" % days
     else:
         until = None
-        plan = PLAN_LIFETIME
+    plan = _plan_name(days, effective_pro)
 
     db.execute(
         "UPDATE licenses SET used_by = ?, used_at = ? WHERE id = ?",
@@ -193,7 +231,12 @@ def redeem(code: str, telegram_id: int) -> Tuple[bool, str]:
         "INSERT OR REPLACE INTO users(tg_id, created_at, last_seen) VALUES(?,?,?)",
         (telegram_id, db.now(), db.now()),
     )
-    if days > 0:
+    if pro:
+        if days > 0:
+            message = "⭐ PRO-доступ открыт на %d дней (до %s)! Маршрут до B1 разблокирован." % (days, until)
+        else:
+            message = "⭐ PRO-доступ открыт навсегда! Маршрут до B1 разблокирован."
+    elif days > 0:
         message = "✅ Доступ открыт на %d дней (до %s)." % (days, until)
     else:
         message = "✅ Доступ открыт навсегда. Пользуйся ботом!"
@@ -373,6 +416,7 @@ def apply_activation(code: str, telegram_id: int, activated_at: Optional[str] = 
             (tg_id, day, row["id"]),
         )
     days = int(row.get("days") or 0)
+    pro = is_pro_license(row)
     until = (date.fromisoformat(day) + timedelta(days=days)).isoformat() if days > 0 else None
     db.execute(
         """INSERT INTO subscriptions(telegram_id, license_id, plan, activated_at, expires_at, status)
@@ -383,7 +427,7 @@ def apply_activation(code: str, telegram_id: int, activated_at: Optional[str] = 
                activated_at = excluded.activated_at,
                expires_at = excluded.expires_at,
                status = 'active'""",
-        (tg_id, row["id"], PLAN_LIFETIME if days <= 0 else "%dd" % days, day, until),
+        (tg_id, row["id"], _plan_name(days, pro), day, until),
     )
     db.ensure_user(tg_id)
     return True

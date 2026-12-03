@@ -168,17 +168,23 @@ async def cmd_keys(message: Message) -> None:
     args = message.text.split()
     action = args[1].lower() if len(args) > 1 else "stats"
 
-    if action == "make":
+    if action in ("make", "make_pro"):
         count = int(args[2]) if len(args) > 2 and args[2].isdigit() else 1
         days = int(args[3]) if len(args) > 3 and args[3].isdigit() else 0
         note = args[4] if len(args) > 4 else ""
         batch = args[5] if len(args) > 5 else ""
-        codes = licensing.create_keys(count, days, note, batch)
+        is_pro = action == "make_pro"
+        codes = (
+            licensing.create_pro_keys(count, days, note, batch)
+            if is_pro
+            else licensing.create_keys(count, days, note, batch)
+        )
         plan = "навсегда" if days <= 0 else "%d дней" % days
+        tier_label = "⭐ PRO-ключей" if is_pro else "🔑 Создано ключей"
         await message.answer(
-            "🔑 Создано ключей: <b>%d</b> (%s)\n\n<code>%s</code>\n\n"
+            "%s: <b>%d</b> (%s)\n\n<code>%s</code>\n\n"
             "Отправь их покупателям. Каждый ключ работает один раз."
-            % (len(codes), plan, "\n".join(codes))
+            % (tier_label, len(codes), plan, "\n".join(codes))
         )
         return
 
@@ -248,9 +254,10 @@ async def cmd_keys(message: Message) -> None:
         for row in rows:
             state = "использован" if row.get("used_by") else ("отозван" if row.get("revoked") else "свободен")
             plan = "∞" if not row.get("days") else "%dд" % row["days"]
+            tag = "⭐PRO · " if licensing.is_pro_license(row) else ""
             lines.append(
-                "<code>%s</code> · %s · %s%s"
-                % (row["code"], plan, state, (" · " + str(row.get("used_by"))) if row.get("used_by") else "")
+                "<code>%s</code> · %s%s · %s%s"
+                % (row["code"], tag, plan, state, (" · " + str(row.get("used_by"))) if row.get("used_by") else "")
             )
         await message.answer("\n".join(lines))
         return
