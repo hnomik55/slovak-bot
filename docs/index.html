@@ -2011,12 +2011,44 @@ async function doQuiz() {
 let b1Data = null;
 let b1Tab = 'plan';
 let b1SimIdx = 0;
+let b1SimLevel = 'ALL';
 let b1SimAttempt = 1;
 let b1SimFeedback = null;
 let b1SimBuffer = '';
 let b1GapQuestions = null;
 let b1GapAnswers = {};
 let b1GapResult = null;
+
+function getSimSolved() {
+  try { return JSON.parse(localStorage.getItem('b1_sim_solved') || '{}'); } catch (e) { return {}; }
+}
+function markSimSolved(id) {
+  const st = getSimSolved();
+  st[id] = true;
+  try { localStorage.setItem('b1_sim_solved', JSON.stringify(st)); } catch (e) {}
+}
+function openExternal(url) {
+  if (tg && tg.openLink) {
+    try { tg.openLink(url); return; } catch (e) {}
+  }
+  window.open(url, '_blank');
+}
+async function startB1Practice(level) {
+  if (navBusy) return;
+  navBusy = true;
+  try {
+    const d = await apiFetch('/api/b1/practice', {
+      method: 'POST',
+      body: JSON.stringify({ level: level || '' }),
+    });
+    startRunner({ title: d.title, tasks: d.tasks, id: d.id || 'b1_practice' }, 'practice');
+  } catch (e) {
+    if (e && e.message === 'pro_required') screenB1Locked();
+    else toast('Не удалось запустить практику');
+  } finally {
+    navBusy = false;
+  }
+}
 
 function renderB1Banner(s) {
   const unlocked = !!(s && s.unlocked);
@@ -2236,6 +2268,16 @@ function renderB1Plan(d) {
   });
   html += `</div>`;
 
+  html += `<div class="card"><h3>⚡ Больше практики (без ограничений)</h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px;">10 случайных заданий: 60% активный ввод и сборка фраз + 40% выбор.</div>
+    <div class="b1-lesson-chips">
+      <button class="b1-lesson-btn" data-b1practice="ALL">🔥 Микс A1–B1</button>
+      <button class="b1-lesson-btn" data-b1practice="A1">A1</button>
+      <button class="b1-lesson-btn" data-b1practice="A2">A2</button>
+      <button class="b1-lesson-btn" data-b1practice="B1">B1</button>
+    </div>
+  </div>`;
+
   html += `<div class="card">
     <div class="level-head"><span>Готовность к слабому B1</span><span>${esc(d.readiness_pct)}%</span></div>
     <div class="progress"><div style="width:${d.readiness_pct}%"></div></div>
@@ -2301,17 +2343,57 @@ function renderB1Fast(ft) {
     });
     html += `<button class="btn" id="b1GoCards" style="margin-top:10px;">🔤 Открыть «Мои карточки»</button></div>`;
   }
+
+  if (ft.media && ft.media.length) {
+    html += `<div class="card"><h3>🎧 Подкасты, видео и радио (A1 → B1)</h3>
+      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">10–15 минут в день в фоне к занятиям в боте — и словацкий на слух пойдёт в разы быстрее.</div>`;
+    ft.media.forEach(function (m) {
+      html += `<div class="b1-pillar">
+        <div class="b1-pillar-head">
+          <b>${esc(m.title)}</b>
+          <span class="b1-day-min">${esc(m.level)} · ${esc(m.kind)}</span>
+        </div>
+        <div class="b1-note">${esc(m.desc)}</div>
+        <button class="b1-lesson-btn" style="margin-top:8px;" data-exturl="${esc(m.url)}">↗ Открыть</button>
+      </div>`;
+    });
+    html += `</div>`;
+  }
   return html;
+}
+
+function filteredSimScenarios(scenarios) {
+  if (b1SimLevel === 'ALL') return scenarios;
+  return scenarios.filter(function (s) { return s.level === b1SimLevel; });
 }
 
 function renderB1Sim(scenarios) {
   if (!scenarios.length) return `<div class="card">${emptyBlock('🎭', 'Сценариев пока нет', '')}</div>`;
-  if (b1SimIdx >= scenarios.length) b1SimIdx = 0;
-  const sc = scenarios[b1SimIdx];
-  let html = `<div class="card">
+  const solved = getSimSolved();
+  const solvedCount = scenarios.filter(function (s) { return solved[s.id]; }).length;
+  const list = filteredSimScenarios(scenarios);
+  if (!list.length) return `<div class="card">${emptyBlock('🎭', 'Нет сценариев для этого уровня', '')}</div>`;
+  if (b1SimIdx >= list.length) b1SimIdx = 0;
+  const sc = list[b1SimIdx];
+
+  let html = `<div class="card" style="padding:12px 14px;">
+    <div class="b1-day-head" style="margin-bottom:8px;">
+      <span class="b1-day-num">Симулятор ошибок</span>
+      <span class="b1-badge">✅ ${solvedCount} / ${scenarios.length}</span>
+    </div>
+    <div class="b1-lesson-chips" style="margin-top:0;">
+      ${['ALL', 'A1', 'A2', 'B1'].map(function (lv) {
+        const label = lv === 'ALL' ? 'Все (' + scenarios.length + ')' : lv;
+        const active = b1SimLevel === lv;
+        return `<button class="b1-lesson-btn" style="${active ? 'background:linear-gradient(135deg,#4f8cff,#7c5cff);border-color:transparent;color:#fff;' : ''}" data-simlvl="${lv}">${label}</button>`;
+      }).join('')}
+    </div>
+  </div>`;
+
+  html += `<div class="card">
     <div class="b1-day-head">
-      <span class="b1-day-num">${esc(sc.category)} · ${esc(sc.level)}</span>
-      <span class="b1-day-min">${b1SimIdx + 1} / ${scenarios.length}</span>
+      <span class="b1-day-num">${solved[sc.id] ? '✅ ' : ''}${esc(sc.category)} · ${esc(sc.level)}</span>
+      <span class="b1-day-min">${b1SimIdx + 1} / ${list.length}</span>
     </div>
     <p style="font-size:14.5px;">${esc(sc.situation)}</p>
     <div class="b1-pillar-ex"><b>${esc(sc.prompt)}</b></div>
@@ -2341,7 +2423,8 @@ function renderB1Sim(scenarios) {
       html += `<div class="result-label">${fb.ok ? '✅ Отлично!' : '❌ Разбор'}</div>
         <p>${esc(fb.message || '')}</p>
         <div class="b1-pillar-ex"><b>${esc(fb.expected)}</b></div>
-        <p class="b1-note">${esc(fb.rule || '')}</p>`;
+        <p class="b1-note">${esc(fb.rule || '')}</p>
+        <button class="btn ghost" id="b1SimSpeak" style="margin-top:8px;">🔊 Озвучить фразу</button>`;
     }
     html += `</div>`;
   }
@@ -2464,31 +2547,63 @@ function attachB1Handlers() {
       if (inp) inp.value = b1SimBuffer;
     };
   });
+  app.querySelectorAll('[data-b1practice]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      startB1Practice(btn.getAttribute('data-b1practice'));
+    };
+  });
+  app.querySelectorAll('[data-exturl]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      openExternal(btn.getAttribute('data-exturl'));
+    };
+  });
+  app.querySelectorAll('[data-simlvl]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      b1SimLevel = btn.getAttribute('data-simlvl') || 'ALL';
+      b1SimIdx = 0;
+      b1SimAttempt = 1;
+      b1SimFeedback = null;
+      b1SimBuffer = '';
+      renderB1();
+    };
+  });
+  const simSpeak = document.getElementById('b1SimSpeak');
+  if (simSpeak && b1SimFeedback && b1SimFeedback.expected) {
+    simSpeak.onclick = function () { haptic(); playSpeech(b1SimFeedback.expected); };
+  }
+
   const simSend = document.getElementById('b1SimSend');
   if (simSend) simSend.onclick = async function () {
+    if (simSend.disabled) return;
     const inp = document.getElementById('b1SimInput');
     if (inp) b1SimBuffer = inp.value;
     if (!b1SimBuffer.trim()) { toast('Напиши ответ по-словацки'); return; }
+    simSend.disabled = true;
     haptic();
-    const sc = (b1Data.scenarios || [])[b1SimIdx];
+    const list = filteredSimScenarios(b1Data.scenarios || []);
+    const sc = list[b1SimIdx];
     try {
       const res = await apiFetch('/api/b1/sim/check', {
         method: 'POST',
         body: JSON.stringify({ id: sc.id, text: b1SimBuffer, attempt: b1SimAttempt }),
       });
       b1SimFeedback = res;
-      if (res.ok) { flash('ok'); haptic('ok'); cache.home = null; }
+      if (res.ok) { markSimSolved(sc.id); flash('ok'); haptic('ok'); cache.home = null; }
       else if (res.reveal) { flash('bad'); haptic('bad'); cache.home = null; }
       else { b1SimAttempt += 1; flash('warn'); haptic('warn'); }
       renderB1();
     } catch (e) {
+      simSend.disabled = false;
       toast('Ошибка проверки');
     }
   };
   const simNext = document.getElementById('b1SimNext');
   if (simNext) simNext.onclick = function () {
     haptic();
-    const total = (b1Data.scenarios || []).length || 1;
+    const total = filteredSimScenarios(b1Data.scenarios || []).length || 1;
     b1SimIdx = (b1SimIdx + 1) % total;
     b1SimAttempt = 1;
     b1SimFeedback = null;

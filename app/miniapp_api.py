@@ -1136,6 +1136,63 @@ def api_b1_gaps_check():
     return jsonify(b1_sprint.grade_gap_detector(user_id, answers))
 
 
+@bp.post("/b1/practice")
+def api_b1_practice():
+    """Бесконечная вариативная практика: 10 свежих заданий (набор, сборка, выбор)."""
+    user_id, error = require_pro()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    req_level = str(data.get("level") or "").upper()
+    lessons = content_mod.all_lessons(user_id)
+    if req_level in ("A1", "A2", "B1", "B2"):
+        source = [l for l in lessons if (l.get("level") or "A2") == req_level]
+        title = "Практика · %s" % req_level
+    else:
+        source = [l for l in lessons if (l.get("level") or "A2") in ("A1", "A2", "B1")]
+        title = "Интенсив-практика A1–B1"
+
+    active_pool: List[Dict[str, Any]] = []
+    choice_pool: List[Dict[str, Any]] = []
+    for lesson in source:
+        for task in lesson.get("tasks") or []:
+            kind = task.get("kind")
+            if kind in ("type", "build"):
+                t = dict(task)
+                t["lesson"] = lesson.get("id", "")
+                active_pool.append(t)
+            elif kind == "choice":
+                t = dict(task)
+                t["lesson"] = lesson.get("id", "")
+                choice_pool.append(t)
+
+    random.shuffle(active_pool)
+    random.shuffle(choice_pool)
+    # 60% активного ввода/сборки + 40% выбора — чтобы рука и мозг реально работали
+    tasks = active_pool[:6] + choice_pool[:4]
+    if len(tasks) < 10:
+        rest = active_pool[6:] + choice_pool[4:]
+        tasks.extend(rest[: 10 - len(tasks)])
+    random.shuffle(tasks)
+    if not tasks:
+        return jsonify({"error": "no_tasks"}), 404
+
+    save_session(
+        user_id,
+        {
+            "kind": "practice",
+            "lesson_id": "b1_practice",
+            "title": title,
+            "queue": tasks,
+            "idx": 0,
+            "correct": 0,
+            "total": 0,
+            "mistakes": [],
+        },
+    )
+    return jsonify({"id": "b1_practice", "title": title, "total": len(tasks), "tasks": public_tasks(tasks)})
+
+
 # --------------------------------------------------------------------------- #
 # Озвучка
 # --------------------------------------------------------------------------- #
