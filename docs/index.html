@@ -596,9 +596,11 @@ textarea.input-field { resize: vertical; min-height: 96px; line-height: 1.45; }
 }
 .b1-banner-sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
 .b1-banner-meta {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 12px; color: #b9cdf8; margin-top: 8px; font-weight: 600;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 12px; color: #b9cdf8; margin-top: 10px; font-weight: 600;
 }
+.b1-banner-meta > span:first-child { min-width: 0; line-height: 1.3; }
+.b1-banner-cta { white-space: nowrap; flex: 0 0 auto; color: #c4b5fd; }
 .b1-tabs {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; margin: 12px 0;
@@ -1983,11 +1985,11 @@ function renderB1Banner(s) {
       ? `<div class="progress" style="margin:10px 0 4px;"><div style="width:${pct}%"></div></div>
          <div class="b1-banner-meta">
            <span>Темп: ${esc(paceL)} ур. + ${esc(paceW)} слов/день · ${esc(pct)}%</span>
-           <span>Открыть →</span>
+           <span class="b1-banner-cta">Открыть →</span>
          </div>`
       : `<div class="b1-banner-meta">
-           <span>Учи язык в 2–3 раза быстрее · до конца февраля</span>
-           <span>Открыть по PRO-ключу →</span>
+           <span>Учи в 2–3 раза быстрее</span>
+           <span class="b1-banner-cta">Открыть PRO →</span>
          </div>`
     }
   </button>`;
