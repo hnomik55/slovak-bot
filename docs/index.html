@@ -2338,19 +2338,21 @@ let b1SimLevel = 'ALL';
 let b1SimAttempt = 1;
 let b1SimFeedback = null;
 let b1SimBuffer = '';
+let b1SimShowWords = false;
 let b1GapQuestions = null;
 let b1GapAnswers = {};
 let b1GapResult = null;
 
 const B1_DAY_KEY = 'b1_day_state_v2';
 function getB1DayState() {
-  const def = { dayNum: 1, done: { l1: false, l2: false, words: false, sim: false, gaps: false }, simCount: 0, lockedLessons: [] };
+  const def = { dayNum: 1, done: { l1: false, l2: false, words: false, sim: false, gaps: false }, simCount: 0, simIds: [], lockedLessons: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(B1_DAY_KEY) || '{}');
     return {
       dayNum: raw.dayNum || 1,
       done: Object.assign({ l1: false, l2: false, words: false, sim: false, gaps: false }, raw.done || {}),
       simCount: raw.simCount || 0,
+      simIds: Array.isArray(raw.simIds) ? raw.simIds : [],
       lockedLessons: Array.isArray(raw.lockedLessons) ? raw.lockedLessons : [],
     };
   } catch (e) { return def; }
@@ -2366,9 +2368,12 @@ function markB1StepDone(stepId) {
     saveB1DayState(st);
   }
 }
-function recordB1SimProgress() {
+function recordB1SimProgress(scId) {
   const st = getB1DayState();
-  st.simCount = (st.simCount || 0) + 1;
+  const ids = Array.isArray(st.simIds) ? st.simIds : [];
+  if (scId && ids.indexOf(scId) === -1) ids.push(scId);
+  st.simIds = ids;
+  st.simCount = Math.max(st.simCount || 0, ids.length);
   if (st.simCount >= 2) st.done.sim = true;
   saveB1DayState(st);
 }
@@ -2378,6 +2383,7 @@ function advanceB1Day() {
     dayNum: (st.dayNum || 1) + 1,
     done: { l1: false, l2: false, words: false, sim: false, gaps: false },
     simCount: 0,
+    simIds: [],
     lockedLessons: [],
   });
   b1Data = null;
@@ -2798,6 +2804,9 @@ function renderB1Sim(scenarios) {
     </div>
     <p style="font-size:14.5px;">${esc(sc.situation)}</p>
     <div class="b1-pillar-ex"><b>${esc(sc.prompt)}</b></div>
+    ${sc.words ? (b1SimShowWords
+      ? `<div class="b1-note" style="margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--surface);">💡 Опорные слова: <b>${esc(sc.words)}</b></div>`
+      : `<button class="b1-lesson-btn" id="b1SimWordsBtn" style="margin-top:8px;">💡 Показать слова</button>`) : ''}
     <input class="input-field" id="b1SimInput" type="text" value="${esc(b1SimBuffer)}" placeholder="Напиши ответ по-словацки…" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <div class="kb-grid">`;
   SK_LETTERS.forEach(function (ch) {
@@ -2965,9 +2974,16 @@ function attachB1Handlers() {
       b1SimAttempt = 1;
       b1SimFeedback = null;
       b1SimBuffer = '';
+      b1SimShowWords = false;
       renderB1();
     };
   });
+  const simWordsBtn = document.getElementById('b1SimWordsBtn');
+  if (simWordsBtn) simWordsBtn.onclick = function () {
+    haptic();
+    b1SimShowWords = true;
+    renderB1();
+  };
   const simSpeak = document.getElementById('b1SimSpeak');
   if (simSpeak && b1SimFeedback && b1SimFeedback.expected) {
     simSpeak.onclick = function () { haptic(); playSpeech(b1SimFeedback.expected); };
@@ -2989,8 +3005,8 @@ function attachB1Handlers() {
         body: JSON.stringify({ id: sc.id, text: b1SimBuffer, attempt: b1SimAttempt }),
       });
       b1SimFeedback = res;
-      if (res.ok) { markSimSolved(sc.id); recordB1SimProgress(); flash('ok'); haptic('ok'); cache.home = null; }
-      else if (res.reveal) { flash('bad'); haptic('bad'); cache.home = null; }
+      if (res.ok) { markSimSolved(sc.id); recordB1SimProgress(sc.id); flash('ok'); haptic('ok'); cache.home = null; }
+      else if (res.reveal) { recordB1SimProgress(sc.id); flash('bad'); haptic('bad'); cache.home = null; }
       else { b1SimAttempt += 1; flash('warn'); haptic('warn'); }
       renderB1();
     } catch (e) {
@@ -3006,6 +3022,7 @@ function attachB1Handlers() {
     b1SimAttempt = 1;
     b1SimFeedback = null;
     b1SimBuffer = '';
+    b1SimShowWords = false;
     renderB1();
   };
 

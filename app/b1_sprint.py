@@ -147,11 +147,51 @@ FAST_TRACK: Dict[str, Any] = {
 # --------------------------------------------------------------------------- #
 SIMULATOR_SCENARIOS: List[Dict[str, Any]] = [
     {
+        "id": "sim_hello",
+        "level": "A1",
+        "category": "Приветствие",
+        "situation": "Утром ты заходишь в учебный отдел. Нужно вежливо поздороваться.",
+        "prompt": "Скажи по-словацки: «Доброе утро!» или «Здравствуйте!»",
+        "words": "dobrý · deň / dobré · ráno",
+        "answers": ["Dobrý deň!", "Dobrý deň", "Dobré ráno!", "Dobré ráno"],
+        "canonical": "Dobrý deň!",
+        "hint": "Вспомни базовое вежливое приветствие (не «ahoj» — оно только для друзей!) и не забудь долгую ý / é.",
+        "rule": "Вежливо: Dobrý deň (здравствуйте), Dobré ráno (доброе утро). Ahoj / Čau — только с друзьями.",
+        "tag": "diacritics",
+    },
+    {
+        "id": "sim_iam",
+        "level": "A1",
+        "category": "Знакомство",
+        "situation": "Преподаватель знакомится с группой и спрашивает, кто ты.",
+        "prompt": "Напиши по-словацки: «Я студент.» (или «Я студентка.»)",
+        "words": "ja · byť (som) · študent / študentka",
+        "answers": ["Ja som študent.", "Som študent.", "Ja som študentka.", "Som študentka."],
+        "canonical": "Som študent.",
+        "hint": "В словацком глагол «быть» (som) нельзя опускать! И проверь мягкую букву «š» в начале študent.",
+        "rule": "В настоящем времени глагол byť обязателен: (Ja) som študent / študentka.",
+        "tag": "verb_form",
+    },
+    {
+        "id": "sim_thanks",
+        "level": "A1",
+        "category": "Вежливость",
+        "situation": "Тебе помогли найти нужную аудиторию. Нужно поблагодарить и попрощаться вежливо.",
+        "prompt": "Напиши: «Спасибо, до свидания!»",
+        "words": "ďakujem · dovidenia",
+        "answers": ["Ďakujem, dovidenia.", "Ďakujem, dovidenia!", "Ďakujem, do videnia."],
+        "canonical": "Ďakujem, dovidenia.",
+        "hint": "Проверь первую букву в слове «спасибо» — мягкая «ď» (Ďakujem), а «до свидания» пишется слитно.",
+        "rule": "Ďakujem (спасибо, с мягкой ď), dovidenia (до свидания).",
+        "tag": "diacritics",
+    },
+    {
         "id": "sim_age",
         "level": "A1",
         "category": "Знакомство",
         "situation": "Тебя спрашивают в деканате: «Koľko máte rokov?» Тебе 20 лет.",
         "prompt": "Ответь по-словацки: «Мне 20 лет.»",
+        "words": "mať (mám) · 20 · rok",
         "answers": ["Mám 20 rokov.", "Mám dvadsať rokov.", "Mám 20 rokov", "Mám dvadsať rokov"],
         "canonical": "Mám 20 rokov.",
         "hint": "Проверь глагол (в словацком возраст «имеют», а не «мне есть») и окончание слова «год» после 5+.",
@@ -821,6 +861,14 @@ def _lesson_done_set(user_id: int) -> set:
     return {r["lesson_id"] for r in rows}
 
 
+def _scenario_words(s: Dict[str, Any]) -> str:
+    """Опорные слова для подсказки (если не заданы явно — берём из эталона вперемешку)."""
+    if s.get("words"):
+        return s["words"]
+    tokens = [w.strip(".,!?") for w in str(s.get("canonical") or "").split() if w.strip(".,!?")]
+    return " · ".join(sorted(set(tokens), key=str.lower))
+
+
 def build_roadmap(user_id: int) -> Dict[str, Any]:
     """Собирает живой маршрут до слабого B1 на основе реального прогресса пользователя."""
     content_mod.CONTENT.load()
@@ -935,6 +983,7 @@ def build_roadmap(user_id: int) -> Dict[str, Any]:
                 "category": s["category"],
                 "situation": s["situation"],
                 "prompt": s["prompt"],
+                "words": _scenario_words(s),
             }
             for s in SIMULATOR_SCENARIOS
         ],
