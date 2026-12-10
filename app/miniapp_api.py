@@ -21,6 +21,7 @@ from app import b1_sprint
 from app import content as content_mod
 from app import db
 from app import licensing
+from app import placement
 from app.config import CONFIG
 from app.miniapp_auth import dev_user, verify_init_data
 from app.scoring import (
@@ -1191,6 +1192,29 @@ def api_b1_practice():
         },
     )
     return jsonify({"id": "b1_practice", "title": title, "total": len(tasks), "tasks": public_tasks(tasks)})
+
+
+# --------------------------------------------------------------------------- #
+# Экзаменационный тест уровня (CEFR A1–B2, доступен всем)
+# --------------------------------------------------------------------------- #
+@bp.get("/placement")
+def api_placement_get():
+    user_id, error = require_user()
+    if error:
+        return error
+    return jsonify({"questions": placement.get_exam_questions()})
+
+
+@bp.post("/placement/check")
+def api_placement_check():
+    user_id, error = require_user()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    answers = data.get("answers") or {}
+    if not isinstance(answers, dict) or not answers:
+        return jsonify({"error": "no_answers"}), 400
+    return jsonify(placement.grade_exam(user_id, answers))
 
 
 # --------------------------------------------------------------------------- #

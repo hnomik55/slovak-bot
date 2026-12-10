@@ -332,26 +332,14 @@ def _lesson_tasks(words: List[Tuple[str, str]], pool: List[str], seed: str) -> L
 def _lesson_rule(
     unit_title: str,
     chunk: List[Tuple[str, str]],
-    unit_rule: Optional[Dict[str, Any]],
+    unit_rule: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Теория урока: точный список слов, которые будут в практике, + заметка юнита."""
-    paragraphs: List[str] = [
-        "Разбери эти %d слов — именно они будут в заданиях ниже:" % len(chunk)
-    ]
-    examples: List[str] = []
-    if unit_rule:
-        tip_title = unit_rule.get("title")
-        tip_p = list(unit_rule.get("p") or [])
-        if tip_title and tip_p:
-            paragraphs.append("%s: %s" % (tip_title, " ".join(tip_p)))
-        elif tip_p:
-            paragraphs.extend(tip_p)
-        examples = list(unit_rule.get("ex") or [])
+    """Теория словарного урока: ровно те слова, которые будут в практике."""
     return {
         "title": "Слова урока · %s" % unit_title,
-        "p": paragraphs,
+        "p": ["Разбери эти %d слов — именно они будут в заданиях:" % len(chunk)],
         "rows": [[sk, ru] for sk, ru in chunk],
-        "ex": examples,
+        "ex": [],
     }
 
 

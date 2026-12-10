@@ -813,7 +813,11 @@ DAY_TEMPLATES = [
 
 
 def _lesson_done_set(user_id: int) -> set:
-    rows = db.query("SELECT lesson_id FROM lesson_progress WHERE user_id = ? AND done = 1", (user_id,))
+    """Уроки, которые засчитаны пользователю (done=1 или лучший результат ≥60%)."""
+    rows = db.query(
+        "SELECT lesson_id FROM lesson_progress WHERE user_id = ? AND (done = 1 OR best_score >= 0.6)",
+        (user_id,),
+    )
     return {r["lesson_id"] for r in rows}
 
 
@@ -916,6 +920,7 @@ def build_roadmap(user_id: int) -> Dict[str, Any]:
         "pace_lessons": pace_lessons,
         "pace_words": pace_words,
         "weak_tags": weak_tags,
+        "done_ids": sorted(done_ids),
         "stages": [
             {"code": "A1", "name": "A1 · База", "done": a1_done, "total": len(a1_lessons)},
             {"code": "A2", "name": "A2 · Опора", "done": a2_done, "total": len(a2_lessons)},

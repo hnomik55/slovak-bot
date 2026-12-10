@@ -1327,6 +1327,7 @@ async function screenHome() {
       <div class="card level-card">
         <div class="level-head"><span>Мой уровень</span><span>${esc(home.level)}</span></div>
         <div class="level-chips">${levelChips(home.level, levels, 'homelevel')}</div>
+        <button class="btn secondary" id="bPlacement" style="margin-top:10px;height:44px;font-size:14px;">🎓 Узнать свой уровень (экзамен A1–B2)</button>
       </div>
       ${next ? `<button class="btn continue" id="bContinue">▶ Продолжить · ${esc(next.title)}</button>` : ''}
       <div class="grid-btns">
@@ -1346,10 +1347,12 @@ async function screenHome() {
         switchLevel(code, screenHome);
       };
     });
+    const plBtn = document.getElementById('bPlacement');
+    if (plBtn) plBtn.onclick = function () { haptic(); startPlacement(); };
     const cont = document.getElementById('bContinue');
-    if (cont) cont.onclick = function () { haptic(); openLesson(next.id); };
-    document.getElementById('bLessons').onclick = function () { haptic(); screenUnits(); };
-    document.getElementById('bWords').onclick = function () { haptic(); screenVocab('mine'); };
+    if (cont) cont.onclick = function () { haptic(); b1Return = false; openLesson(next.id); };
+    document.getElementById('bLessons').onclick = function () { haptic(); b1Return = false; screenUnits(); };
+    document.getElementById('bWords').onclick = function () { haptic(); b1Return = false; screenVocab('mine'); };
     document.getElementById('bProgress').onclick = function () { haptic(); screenProgress(); };
     document.getElementById('bErrors').onclick = function () { haptic(); screenErrors(); };
     document.getElementById('bQuiz').onclick = function () { haptic(); doQuiz(); };
@@ -1791,13 +1794,18 @@ async function finishRunner() {
     const res = await apiFetch('/api/lesson/' + encodeURIComponent(lessonId) + '/finish', { method: 'POST' });
     cache.home = null;
     cache.units = null;
+    b1Data = null;
     const pct = res.percent || 0;
     if (pct >= 80) confetti();
+    if (b1Return && b1PendingStep && pct >= 60) {
+      markB1StepDone(b1PendingStep);
+      b1PendingStep = null;
+    }
     const dash = 326.7;
     const offset = dash - (dash * pct) / 100;
     let html = `<div class="center" style="padding:6px 0 0;">
-      <h1 style="margin:0;">${pct >= 80 ? 'Отлично! 🎉' : 'Урок пройден'}</h1>
-      <p class="muted">${esc(runner.title)}</p>
+      <h1 style="margin:0;">${pct >= 80 ? 'Отлично! 🎉' : (pct >= 60 ? 'Засчитано! ✅' : 'Нужно ещё немного')}</h1>
+      <p class="muted">${esc(runner.title)}${pct < 60 ? ' · для зачёта нужно ≥60%' : ''}</p>
     </div>
     <div class="finish-ring">
       <svg viewBox="0 0 120 120">
@@ -1826,18 +1834,30 @@ async function finishRunner() {
       });
       html += `</div>`;
     }
-    if (res.next_lesson) {
+    if (b1Return) {
+      html += `<button class="btn" id="backToB1Btn">✅ Вернуться в Маршрут до B1</button>`;
+    } else if (res.next_lesson) {
       html += `<button class="btn" id="nextLessonBtn">Следующий урок · ${esc(res.next_lesson.title)}</button>`;
     }
     html += `<button class="btn secondary" id="homeBtn">На главную</button>`;
     render(html);
+    const b1Back = document.getElementById('backToB1Btn');
+    if (b1Back) b1Back.onclick = function () {
+      haptic();
+      b1Return = false;
+      b1Data = null;
+      screenB1('plan');
+    };
     const nl = document.getElementById('nextLessonBtn');
     if (nl) nl.onclick = function () {
       haptic();
       openLesson(res.next_lesson.id);
     };
-    document.getElementById('homeBtn').onclick = function () { haptic(); screenHome(); };
-    setBack(function () { screenHome(); });
+    document.getElementById('homeBtn').onclick = function () { haptic(); b1Return = false; screenHome(); };
+    setBack(function () {
+      if (b1Return) { b1Return = false; b1Data = null; screenB1('plan'); }
+      else screenHome();
+    });
   } catch (e) {
     showNoConn(function () { finishRunner(); });
   }
@@ -1862,7 +1882,10 @@ async function screenVocab(tab) {
   document.getElementById('vTabMine').onclick = function () { haptic(); screenVocab('mine'); };
   document.getElementById('vTabDict').onclick = function () { haptic(); screenVocab('dict'); };
   document.getElementById('vTabTrain').onclick = function () { haptic(); screenVocab('train'); };
-  setBack(function () { screenHome(); });
+  setBack(function () {
+    if (b1Return) { b1Return = false; b1Data = null; screenB1('plan'); }
+    else screenHome();
+  });
   updateVocabPill();
   if (vocabTab === 'mine') await vocabMineTab();
   else if (vocabTab === 'dict') await vocabDictTab();
@@ -2076,6 +2099,8 @@ function renderDictList() {
       if (!card) return;
       try {
         await apiFetch('/api/vocab/add', { method: 'POST', body: JSON.stringify({ ids: [card.id] }) });
+        markB1StepDone('words');
+        b1Data = null;
         card.added = true;
         vocabStats.in_train = (vocabStats.in_train || 0) + 1;
         updateVocabPill();
@@ -2174,6 +2199,8 @@ function renderTrainCard() {
           method: 'POST',
           body: JSON.stringify({ vocab_id: card.id, quality: quality })
         });
+        markB1StepDone('words');
+        b1Data = null;
         cache.home = null;
         vocabIndex += 1;
         renderTrainCard();
@@ -2304,6 +2331,8 @@ async function doQuiz() {
 // ------------------------------------------------------------------ //
 let b1Data = null;
 let b1Tab = 'plan';
+let b1Return = false;
+let b1PendingStep = null;
 let b1SimIdx = 0;
 let b1SimLevel = 'ALL';
 let b1SimAttempt = 1;
@@ -2312,6 +2341,52 @@ let b1SimBuffer = '';
 let b1GapQuestions = null;
 let b1GapAnswers = {};
 let b1GapResult = null;
+
+const B1_DAY_KEY = 'b1_day_state_v2';
+function getB1DayState() {
+  const def = { dayNum: 1, done: { l1: false, l2: false, words: false, sim: false, gaps: false }, simCount: 0, lockedLessons: [] };
+  try {
+    const raw = JSON.parse(localStorage.getItem(B1_DAY_KEY) || '{}');
+    return {
+      dayNum: raw.dayNum || 1,
+      done: Object.assign({ l1: false, l2: false, words: false, sim: false, gaps: false }, raw.done || {}),
+      simCount: raw.simCount || 0,
+      lockedLessons: Array.isArray(raw.lockedLessons) ? raw.lockedLessons : [],
+    };
+  } catch (e) { return def; }
+}
+function saveB1DayState(st) {
+  try { localStorage.setItem(B1_DAY_KEY, JSON.stringify(st)); } catch (e) {}
+}
+function markB1StepDone(stepId) {
+  if (!stepId) return;
+  const st = getB1DayState();
+  if (!st.done[stepId]) {
+    st.done[stepId] = true;
+    saveB1DayState(st);
+  }
+}
+function recordB1SimProgress() {
+  const st = getB1DayState();
+  st.simCount = (st.simCount || 0) + 1;
+  if (st.simCount >= 2) st.done.sim = true;
+  saveB1DayState(st);
+}
+function advanceB1Day() {
+  const st = getB1DayState();
+  saveB1DayState({
+    dayNum: (st.dayNum || 1) + 1,
+    done: { l1: false, l2: false, words: false, sim: false, gaps: false },
+    simCount: 0,
+    lockedLessons: [],
+  });
+  b1Data = null;
+  b1GapResult = null;
+  confetti();
+  haptic('ok');
+  toast('🎉 Новый день открыт!');
+  screenB1('plan');
+}
 
 function getSimSolved() {
   try { return JSON.parse(localStorage.getItem('b1_sim_solved') || '{}'); } catch (e) { return {}; }
@@ -2506,53 +2581,90 @@ function renderB1() {
 }
 
 function renderB1Plan(d) {
-  const chk = getB1Checklist();
+  const st = getB1DayState();
+  const doneSet = {};
+  (d.done_ids || []).forEach(function (id) { doneSet[id] = true; });
   const day1 = (d.week_plan || [])[0] || {};
-  const firstLesson = (day1.lessons || [])[0] || null;
+  const dayLessons = day1.lessons || [];
 
-  let html = '';
-  if (firstLesson) {
-    html += `<button class="btn" id="b1StartToday">🚀 Начать занятие дня · ${esc(firstLesson.level)} ${esc(firstLesson.title)}</button>`;
-  } else {
-    html += `<button class="btn" id="b1StartSimHero">🚀 Начать тренировку в Симуляторе</button>`;
+  // Фиксируем 2 урока текущего дня, чтобы после прохождения 1-го урока
+  // шаг 1 становился зелёным ✅, а не подменялся новым уроком.
+  if (!st.lockedLessons.length && dayLessons.length) {
+    st.lockedLessons = dayLessons.slice(0, 2);
+    saveB1DayState(st);
   }
+  const l1 = st.lockedLessons[0] || dayLessons[0] || null;
+  const l2 = st.lockedLessons[1] || dayLessons[1] || null;
+
+  // Автозачёт уроков из реального прогресса БД
+  if (l1 && doneSet[l1.id] && !st.done.l1) { st.done.l1 = true; saveB1DayState(st); }
+  if (l2 && doneSet[l2.id] && !st.done.l2) { st.done.l2 = true; saveB1DayState(st); }
 
   const steps = [
     {
-      id: 'lessons',
-      title: '1. Уроки дня (' + d.pace_lessons + ' шт. · ~25 мин)',
-      sub: firstLesson ? firstLesson.level + ' · ' + firstLesson.title : 'Пройди уроки по плану',
-      btn: '▶ Урок',
-      action: firstLesson ? ('lesson:' + firstLesson.id) : 'units',
+      id: 'l1',
+      done: !!st.done.l1,
+      title: l1 ? ('1. Урок: ' + l1.level + ' · ' + l1.title) : '1. Урок дня №1',
+      sub: st.done.l1 ? 'Пройдено и засчитано ✅' : 'Нажми, пройди урок (≥60%) — засчитается само',
+      btn: st.done.l1 ? '✓ Готово' : '▶ Урок',
+      action: l1 ? ('lesson:' + l1.id + ':l1') : 'units',
+    },
+    {
+      id: 'l2',
+      done: !!st.done.l2,
+      title: l2 ? ('2. Урок: ' + l2.level + ' · ' + l2.title) : '2. Урок дня №2',
+      sub: st.done.l2 ? 'Пройдено и засчитано ✅' : 'Второй урок дня — засчитается сразу после финиша',
+      btn: st.done.l2 ? '✓ Готово' : '▶ Урок',
+      action: l2 ? ('lesson:' + l2.id + ':l2') : 'units',
     },
     {
       id: 'words',
-      title: '2. Слова в SRS (' + d.pace_words + ' слов · ~10 мин)',
-      sub: d.words_due ? (d.words_due + ' на повторение сегодня') : 'Открой словарь и добавь слова',
-      btn: '🔤 Слова',
+      done: !!st.done.words,
+      title: '3. Слова дня (' + d.pace_words + ' слов)',
+      sub: st.done.words ? 'Слова отработаны ✅' : 'Повтори или добавь слова из словаря',
+      btn: st.done.words ? '✓ Готово' : '🔤 Слова',
       action: 'vocab',
     },
     {
       id: 'sim',
-      title: '3. Симулятор ошибок (~5 мин)',
-      sub: 'Реальные ситуации с наводящими вопросами',
-      btn: '🎭 Старт',
+      done: !!st.done.sim,
+      title: '4. Симулятор ошибок (2 ситуации)',
+      sub: st.done.sim ? 'Симулятор пройден ✅' : ('Решено сегодня: ' + Math.min(2, st.simCount || 0) + ' из 2'),
+      btn: st.done.sim ? '✓ Готово' : '🎭 Старт',
       action: 'tab:sim',
     },
     {
       id: 'gaps',
-      title: '4. Детектор пробелов (~5 мин)',
-      sub: '5 каверзных вопросов без поблажек',
-      btn: '🔍 Тест',
+      done: !!st.done.gaps,
+      title: '5. Детектор пробелов (5 вопросов)',
+      sub: st.done.gaps ? 'Проверка базы пройдена ✅' : '5 каверзных вопросов без поблажек',
+      btn: st.done.gaps ? '✓ Готово' : '🔍 Тест',
       action: 'tab:gaps',
     },
   ];
 
-  html += `<div class="card"><h3>Что делать сегодня (~45 мин)</h3>`;
+  const doneCount = steps.filter(function (s) { return s.done; }).length;
+  const dayPct = Math.round((doneCount / steps.length) * 100);
+  const nextStep = steps.find(function (s) { return !s.done; });
+
+  let html = '';
+  if (doneCount === steps.length) {
+    html += `<div class="card feedback ok" style="margin-top:4px;">
+      <div class="result-label">🎉 День ${esc(st.dayNum)} завершён!</div>
+      <p class="b1-note" style="margin-bottom:10px;">Все 5 ежедневных пунктов выполнены. Можно переходить к следующему дню плана.</p>
+      <button class="btn" id="b1NextDayBtn">🚀 Перейти ко Дню ${esc(st.dayNum + 1)} →</button>
+    </div>`;
+  } else if (nextStep) {
+    html += `<button class="btn" id="b1NextStepHero" data-b1go="${esc(nextStep.action)}">🚀 Продолжить День ${esc(st.dayNum)} · ${esc(nextStep.title)}</button>`;
+  }
+
+  html += `<div class="card">
+    <div class="level-head"><span>День ${esc(st.dayNum)} · план дня</span><span>${doneCount} / ${steps.length}</span></div>
+    <div class="progress"><div style="width:${dayPct}%"></div></div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px;">Выполни все 5 пунктов — каждый засчитывается автоматически, после чего откроется День ${esc(st.dayNum + 1)}.</div>`;
   steps.forEach(function (s) {
-    const isDone = !!chk[s.id];
-    html += `<div class="b1-action-step ${isDone ? 'done' : ''}">
-      <button class="b1-step-chk" data-b1chk="${esc(s.id)}">${isDone ? '✅' : ''}</button>
+    html += `<div class="b1-action-step ${s.done ? 'done' : ''}">
+      <div class="b1-step-chk">${s.done ? '✅' : '○'}</div>
       <div class="b1-step-body">
         <b>${esc(s.title)}</b>
         <span>${esc(s.sub)}</span>
@@ -2573,36 +2685,31 @@ function renderB1Plan(d) {
   </div>`;
 
   html += `<div class="card">
-    <div class="level-head"><span>Готовность к слабому B1</span><span>${esc(d.readiness_pct)}%</span></div>
+    <div class="level-head"><span>Общая готовность к слабому B1</span><span>${esc(d.readiness_pct)}%</span></div>
     <div class="progress"><div style="width:${d.readiness_pct}%"></div></div>
     <div class="muted" style="font-size:12.5px;">Уроки: ${esc(d.lessons_done)} / ${esc(d.lessons_total)} · Слова: ${esc(d.words_active)} / ${esc(d.words_target)}</div>
     <div class="b1-stage-grid">`;
-  (d.stages || []).forEach(function (st) {
-    html += `<div class="b1-stage"><b>${esc(st.name)}</b><span>${esc(st.done)} / ${esc(st.total)}</span></div>`;
+  (d.stages || []).forEach(function (stItem) {
+    html += `<div class="b1-stage"><b>${esc(stItem.name)}</b><span>${esc(stItem.done)} / ${esc(stItem.total)}</span></div>`;
   });
   html += `</div></div>`;
 
-  html += `<div class="card"><h3>Персональный план на 7 дней</h3>
-    <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Собран по твоим непройденным урокам A1 → A2 → B1.</div>`;
-  (d.week_plan || []).forEach(function (day) {
-    html += `<div class="b1-day">
-      <div class="b1-day-head">
-        <span class="b1-day-num">День ${esc(day.day)} · ${esc(day.focus)}</span>
-        <span class="b1-day-min">${esc(day.minutes)} мин</span>
-      </div>
-      <div style="font-size:14px;font-weight:600;">${esc(day.task)}</div>`;
-    if (day.lessons && day.lessons.length) {
-      html += `<div class="b1-lesson-chips">`;
-      day.lessons.forEach(function (l) {
-        html += `<button class="b1-lesson-btn" data-openlesson="${esc(l.id)}">▶ ${esc(l.level)} · ${esc(l.title)}</button>`;
-      });
-      html += `</div>`;
-    }
-    html += `<div class="b1-note">✅ <b>Критерий:</b> ${esc(day.criterion)}</div>
-      <div class="b1-avoid">🚫 <b>Не делай:</b> ${esc(day.avoid)}</div>
-    </div>`;
-  });
-  html += `</div>`;
+  const upcoming = (d.week_plan || []).slice(1);
+  if (upcoming.length) {
+    html += `<div class="card"><h3>Дальше по маршруту</h3>
+      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Откроются автоматически после закрытия текущего дня.</div>`;
+    upcoming.forEach(function (day, idx) {
+      html += `<div class="b1-day">
+        <div class="b1-day-head">
+          <span class="b1-day-num">День ${esc(st.dayNum + idx + 1)} · ${esc(day.focus)}</span>
+          <span class="b1-day-min">${esc(day.minutes)} мин</span>
+        </div>
+        <div style="font-size:13.5px;font-weight:600;">${esc(day.task)}</div>
+        <div class="b1-avoid">🚫 <b>Не делай:</b> ${esc(day.avoid)}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
   return html;
 }
 
@@ -2788,34 +2895,31 @@ function renderB1Gaps() {
 }
 
 function attachB1Handlers() {
-  const startToday = document.getElementById('b1StartToday');
-  if (startToday) startToday.onclick = function () {
-    haptic();
-    const day1 = (b1Data && b1Data.week_plan && b1Data.week_plan[0]) || {};
-    const first = (day1.lessons || [])[0];
-    if (first) openLesson(first.id);
-    else screenUnits();
-  };
-  const startSimHero = document.getElementById('b1StartSimHero');
-  if (startSimHero) startSimHero.onclick = function () { haptic(); b1Tab = 'sim'; renderB1(); };
+  const nextDayBtn = document.getElementById('b1NextDayBtn');
+  if (nextDayBtn) nextDayBtn.onclick = function () { advanceB1Day(); };
 
   app.querySelectorAll('[data-b1go]').forEach(function (btn) {
     btn.onclick = function () {
       haptic();
       const act = btn.getAttribute('data-b1go') || '';
-      if (act.indexOf('lesson:') === 0) openLesson(act.slice(7));
-      else if (act === 'units') screenUnits();
-      else if (act === 'vocab') screenVocab('dict');
-      else if (act === 'tab:sim') { b1Tab = 'sim'; renderB1(); }
-      else if (act === 'tab:gaps') { b1Tab = 'gaps'; loadB1Gaps(); }
-    };
-  });
-
-  app.querySelectorAll('[data-b1chk]').forEach(function (el) {
-    el.onclick = function () {
-      haptic('ok');
-      toggleB1Check(el.getAttribute('data-b1chk'));
-      renderB1();
+      if (act.indexOf('lesson:') === 0) {
+        const parts = act.split(':');
+        b1Return = true;
+        b1PendingStep = parts[2] || 'l1';
+        openLesson(parts[1]);
+      } else if (act === 'units') {
+        b1Return = true;
+        screenUnits();
+      } else if (act === 'vocab') {
+        b1Return = true;
+        screenVocab('dict');
+      } else if (act === 'tab:sim') {
+        b1Tab = 'sim';
+        renderB1();
+      } else if (act === 'tab:gaps') {
+        b1Tab = 'gaps';
+        loadB1Gaps();
+      }
     };
   });
   app.querySelectorAll('[data-openlesson]').forEach(function (btn) {
@@ -2885,7 +2989,7 @@ function attachB1Handlers() {
         body: JSON.stringify({ id: sc.id, text: b1SimBuffer, attempt: b1SimAttempt }),
       });
       b1SimFeedback = res;
-      if (res.ok) { markSimSolved(sc.id); flash('ok'); haptic('ok'); cache.home = null; }
+      if (res.ok) { markSimSolved(sc.id); recordB1SimProgress(); flash('ok'); haptic('ok'); cache.home = null; }
       else if (res.reveal) { flash('bad'); haptic('bad'); cache.home = null; }
       else { b1SimAttempt += 1; flash('warn'); haptic('warn'); }
       renderB1();
@@ -2928,6 +3032,7 @@ function attachB1Handlers() {
         method: 'POST',
         body: JSON.stringify({ answers: b1GapAnswers }),
       });
+      markB1StepDone('gaps');
       cache.home = null;
       renderB1();
     } catch (e) {
@@ -3050,6 +3155,155 @@ function screenSettings() {
     applyPrefs();
   };
   document.getElementById('setBackBtn').onclick = function () { haptic(); screenHome(); };
+  setBack(function () { screenHome(); });
+}
+
+// ------------------------------------------------------------------ //
+// Экзаменационный тест уровня (CEFR A1–B2)
+// ------------------------------------------------------------------ //
+let plQuestions = [];
+let plIdx = 0;
+let plAnswers = {};
+let plResult = null;
+
+async function startPlacement() {
+  if (navBusy) return;
+  navBusy = true;
+  try {
+    const res = await apiFetch('/api/placement');
+    plQuestions = res.questions || [];
+    plIdx = 0;
+    plAnswers = {};
+    plResult = null;
+    renderPlacement();
+  } catch (e) {
+    showNoConn(function () { startPlacement(); });
+  } finally {
+    navBusy = false;
+  }
+}
+
+function renderPlacement() {
+  if (plResult) { renderPlacementResult(); return; }
+  const q = plQuestions[plIdx];
+  if (!q) { screenHome(); return; }
+  const total = plQuestions.length;
+  const pct = Math.round(((plIdx + 1) / total) * 100);
+  const picked = plAnswers[q.id];
+
+  let html = `
+    <div class="runner-head">
+      <button class="quit" id="plQuit">✕</button>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="runner-count">${plIdx + 1}/${total}</div>
+    </div>
+    <div class="b1-day-head" style="margin-bottom:8px;">
+      <span class="b1-day-num">${esc(q.section)}</span>
+      <span class="b1-badge">${esc(q.level)}</span>
+    </div>`;
+
+  if (q.passage) {
+    html += `<div class="card" style="font-size:14px;line-height:1.55;">
+      <div class="muted" style="font-size:11.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">📖 Текст экзамена</div>
+      <div>${esc(q.passage)}</div>
+    </div>`;
+  }
+
+  html += `<div class="card">
+    <div class="prompt" style="margin-bottom:10px;">${esc(q.prompt)}</div>`;
+  (q.options || []).forEach(function (opt, oi) {
+    html += `<button class="b1-gap-opt ${picked === oi ? 'selected' : ''}" data-plopt="${oi}">${esc(opt)}</button>`;
+  });
+  html += `</div>
+    <div class="row-gap">
+      ${plIdx > 0 ? '<button class="btn secondary" id="plPrev">← Назад</button>' : ''}
+      <button class="btn" id="plNext">${plIdx === total - 1 ? 'Завершить экзамен' : 'Дальше →'}</button>
+    </div>`;
+
+  render(html);
+
+  document.getElementById('plQuit').onclick = function () {
+    haptic();
+    ask('Выйти из экзамена? Ответы не сохранятся.', function () { screenHome(); });
+  };
+  app.querySelectorAll('[data-plopt]').forEach(function (btn) {
+    btn.onclick = function () {
+      haptic();
+      plAnswers[q.id] = parseInt(btn.getAttribute('data-plopt'), 10);
+      renderPlacement();
+    };
+  });
+  const prevBtn = document.getElementById('plPrev');
+  if (prevBtn) prevBtn.onclick = function () { haptic(); plIdx -= 1; renderPlacement(); };
+  const nextBtn = document.getElementById('plNext');
+  if (nextBtn) nextBtn.onclick = async function () {
+    if (plAnswers[q.id] === undefined) { toast('Выбери один из вариантов'); return; }
+    haptic();
+    if (plIdx < total - 1) {
+      plIdx += 1;
+      renderPlacement();
+    } else {
+      if (nextBtn.disabled) return;
+      nextBtn.disabled = true;
+      try {
+        plResult = await apiFetch('/api/placement/check', {
+          method: 'POST',
+          body: JSON.stringify({ answers: plAnswers }),
+        });
+        cache.home = null;
+        confetti();
+        haptic('ok');
+        renderPlacementResult();
+      } catch (e) {
+        nextBtn.disabled = false;
+        toast('Не удалось проверить экзамен');
+      }
+    }
+  };
+  setBack(function () {
+    if (plIdx > 0) { plIdx -= 1; renderPlacement(); }
+    else screenHome();
+  });
+}
+
+function renderPlacementResult() {
+  const r = plResult;
+  if (!r) { screenHome(); return; }
+  let html = `
+    <div class="center" style="padding:6px 0 4px;">
+      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;">Результат экзамена CEFR</div>
+      <h1 style="margin:6px 0;">Твой уровень: ${esc(r.cefr)}</h1>
+      <div style="font-size:15px;font-weight:650;">${esc(r.title)} · ${esc(r.correct)} из ${esc(r.total)} (${esc(r.percent)}%)</div>
+    </div>
+    <div class="card">
+      <p style="font-size:14px;margin-top:0;">${esc(r.summary)}</p>
+      <div class="b1-stage-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">`;
+  (r.breakdown || []).forEach(function (b) {
+    html += `<div class="b1-stage"><b>${esc(b.level)}</b><span>${esc(b.correct)} / ${esc(b.total)}</span></div>`;
+  });
+  html += `</div></div>
+    <button class="btn" id="plApplyLvl">✅ Установить мой уровень: ${esc(r.cefr)}</button>
+    <button class="btn secondary" id="plHome">⬅️ На главную</button>`;
+
+  if (r.mistakes && r.mistakes.length) {
+    html += `<div class="card"><h3>Разбор ошибок (${r.mistakes.length})</h3>`;
+    r.mistakes.forEach(function (m) {
+      html += `<div class="b1-pillar">
+        <div class="b1-pillar-head"><b>${esc(m.prompt)}</b><span class="b1-day-min">${esc(m.level)}</span></div>
+        <div class="b1-note">Твой ответ: ${esc(m.chosen)}</div>
+        <div class="b1-note">Правильно: <b style="color:#34d399;">${esc(m.expected)}</b></div>
+        <div class="b1-note">${esc(m.explain)}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  render(html);
+  document.getElementById('plApplyLvl').onclick = function () {
+    haptic('ok');
+    switchLevel(r.cefr, screenHome);
+  };
+  document.getElementById('plHome').onclick = function () { haptic(); screenHome(); };
   setBack(function () { screenHome(); });
 }
 
