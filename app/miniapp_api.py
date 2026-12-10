@@ -1122,7 +1122,8 @@ def api_b1_gaps():
     user_id, error = require_pro()
     if error:
         return error
-    return jsonify({"questions": b1_sprint.pick_gap_questions(5)})
+    level = (request.args.get("level") or content_mod.user_level(user_id)).upper()
+    return jsonify({"level": level, "questions": b1_sprint.pick_gap_questions(5, level=level)})
 
 
 @bp.post("/b1/gaps/check")

@@ -807,6 +807,56 @@ GAP_QUESTIONS: List[Dict[str, Any]] = [
         "fix_level": "A1",
         "tag": "diacritics",
     },
+    {
+        "id": "gap_21",
+        "level": "A1",
+        "prompt": "Как вежливо поздороваться с преподавателем или в магазине?",
+        "options": ["Ahoj!", "Čau!", "Dobrý deň!", "Dobrý ráno!"],
+        "answer": 2,
+        "gap": "Путаница неформального (Ahoj/Čau) и вежливого (Dobrý deň) приветствия, либо рода (dobré ráno — ср.р.).",
+        "fix_level": "A1",
+        "tag": "grammar",
+    },
+    {
+        "id": "gap_22",
+        "level": "A1",
+        "prompt": "Выбери правильную форму глагола byť для «my» (мы):",
+        "options": ["my som", "my ste", "my sme", "my sú"],
+        "answer": 2,
+        "gap": "Путаница форм byť во множественном числе: my sme, vy ste, oni sú.",
+        "fix_level": "A1",
+        "tag": "verb_form",
+    },
+    {
+        "id": "gap_23",
+        "level": "A1",
+        "prompt": "Как спросить «Где ты живёшь?» на «ты»?",
+        "options": ["Kde bývate?", "Kde bývaš?", "Kam bývaš?", "Kedy bývaš?"],
+        "answer": 1,
+        "gap": "Путаница вопросительных слов (kde = где, kam = куда, kedy = когда) или окончаний ty (-š) / vy (-te).",
+        "fix_level": "A1",
+        "tag": "verb_form",
+    },
+    {
+        "id": "gap_24",
+        "level": "A1",
+        "prompt": "Какое слово означает «спасибо»?",
+        "options": ["Prosím", "Prepáčte", "Ďakujem", "Dovidenia"],
+        "answer": 2,
+        "gap": "Базовая вежливая лексика A1: ďakujem = спасибо, prosím = пожалуйста, prepáčte = извините.",
+        "fix_level": "A1",
+        "tag": "spelling",
+    },
+    {
+        "id": "gap_25",
+        "level": "A1",
+        "prompt": "Выбери правильную связку: «Доброе утро» по-словацки:",
+        "options": ["Dobrý ráno", "Dobrá ráno", "Dobré ráno", "Dobrý deň ráno"],
+        "answer": 2,
+        "gap": "Согласование прилагательного со средним родом (ráno — ср.р. → dobré ráno).",
+        "fix_level": "A1",
+        "tag": "agreement",
+    },
 ]
 
 
@@ -1064,9 +1114,19 @@ def check_simulator(user_id: int, scenario_id: str, given: str, attempt: int = 1
     }
 
 
-def pick_gap_questions(count: int = 5) -> List[Dict[str, Any]]:
-    """Отдаёт 5 каверзных вопросов (без правильных ответов)."""
-    pool = list(GAP_QUESTIONS)
+def pick_gap_questions(count: int = 5, level: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Отдаёт 5 каверзных вопросов под текущий уровень пользователя (без ответов)."""
+    lvl = (level or "").upper()
+    if lvl == "A1":
+        pool = [q for q in GAP_QUESTIONS if q["level"] == "A1"]
+    elif lvl == "A2":
+        pool = [q for q in GAP_QUESTIONS if q["level"] in ("A1", "A2")]
+    elif lvl in ("B1", "B2"):
+        pool = [q for q in GAP_QUESTIONS if q["level"] in ("A2", "B1")]
+    else:
+        pool = list(GAP_QUESTIONS)
+    if len(pool) < count:
+        pool = list(GAP_QUESTIONS)
     random.shuffle(pool)
     selected = pool[:count]
     return [

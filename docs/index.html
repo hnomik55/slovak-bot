@@ -2539,7 +2539,11 @@ function toggleB1Check(id) {
 async function screenB1(tab) {
   if (tab) b1Tab = tab;
   try {
-    if (!b1Data) b1Data = await apiFetch('/api/b1/roadmap');
+    if (!b1Data) {
+      b1Data = await apiFetch('/api/b1/roadmap');
+      const curLvl = (cache.home && cache.home.level) || (user && user.level) || 'A1';
+      if (['A1', 'A2', 'B1'].indexOf(curLvl) !== -1) b1SimLevel = curLvl;
+    }
     renderB1();
   } catch (e) {
     if (e && e.message === 'pro_required') { screenB1Locked(); return; }
