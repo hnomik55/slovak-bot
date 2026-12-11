@@ -1327,7 +1327,7 @@ async function screenHome() {
       <div class="card level-card">
         <div class="level-head"><span>Мой уровень</span><span>${esc(home.level)}</span></div>
         <div class="level-chips">${levelChips(home.level, levels, 'homelevel')}</div>
-        <button class="btn secondary" id="bPlacement" style="margin-top:10px;height:44px;font-size:14px;">🎓 Узнать свой уровень (экзамен A1–B2)</button>
+        <button class="btn secondary" id="bPlacement" style="margin-top:10px;height:44px;font-size:14px;">🎓 Пробный экзамен B1 (UNIZA / TUKE)</button>
       </div>
       ${next ? `<button class="btn continue" id="bContinue">▶ Продолжить · ${esc(next.title)}</button>` : ''}
       <div class="grid-btns">
@@ -3180,12 +3180,24 @@ function screenSettings() {
 }
 
 // ------------------------------------------------------------------ //
-// Экзаменационный тест уровня (CEFR A1–B2)
+// Реальный пробный экзамен B1 (формат UNIZA / TUKE: 100 баллов, 20 мин)
 // ------------------------------------------------------------------ //
 let plQuestions = [];
 let plIdx = 0;
 let plAnswers = {};
 let plResult = null;
+let plTimer = null;
+let plSecondsLeft = 20 * 60;
+
+function stopPlacementTimer() {
+  if (plTimer) { clearInterval(plTimer); plTimer = null; }
+}
+function fmtClock(sec) {
+  const s = Math.max(0, sec | 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + (r < 10 ? '0' : '') + r;
+}
 
 async function startPlacement() {
   if (navBusy) return;
@@ -3196,6 +3208,14 @@ async function startPlacement() {
     plIdx = 0;
     plAnswers = {};
     plResult = null;
+    plSecondsLeft = 20 * 60;
+    stopPlacementTimer();
+    plTimer = setInterval(function () {
+      plSecondsLeft = Math.max(0, plSecondsLeft - 1);
+      const el = document.getElementById('plClock');
+      if (el) el.textContent = '⏱ ' + fmtClock(plSecondsLeft);
+      if (plSecondsLeft <= 0) stopPlacementTimer();
+    }, 1000);
     renderPlacement();
   } catch (e) {
     showNoConn(function () { startPlacement(); });
@@ -3205,9 +3225,9 @@ async function startPlacement() {
 }
 
 function renderPlacement() {
-  if (plResult) { renderPlacementResult(); return; }
+  if (plResult) { stopPlacementTimer(); renderPlacementResult(); return; }
   const q = plQuestions[plIdx];
-  if (!q) { screenHome(); return; }
+  if (!q) { stopPlacementTimer(); screenHome(); return; }
   const total = plQuestions.length;
   const pct = Math.round(((plIdx + 1) / total) * 100);
   const picked = plAnswers[q.id];
@@ -3216,49 +3236,91 @@ function renderPlacement() {
     <div class="runner-head">
       <button class="quit" id="plQuit">✕</button>
       <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="runner-count" id="plClock">⏱ ${fmtClock(plSecondsLeft)}</div>
       <div class="runner-count">${plIdx + 1}/${total}</div>
     </div>
     <div class="b1-day-head" style="margin-bottom:8px;">
       <span class="b1-day-num">${esc(q.section)}</span>
-      <span class="b1-badge">${esc(q.level)}</span>
+      <span class="b1-badge">${esc(q.points)} b. · ${esc(q.level)}</span>
     </div>`;
 
   if (q.passage) {
-    html += `<div class="card" style="font-size:14px;line-height:1.55;">
-      <div class="muted" style="font-size:11.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">📖 Текст экзамена</div>
+    html += `<div class="card" style="font-size:13.5px;line-height:1.55;">
+      <div class="muted" style="font-size:11.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">📖 Skúškový text (B1)</div>
       <div>${esc(q.passage)}</div>
     </div>`;
   }
 
   html += `<div class="card">
     <div class="prompt" style="margin-bottom:10px;">${esc(q.prompt)}</div>`;
-  (q.options || []).forEach(function (opt, oi) {
-    html += `<button class="b1-gap-opt ${picked === oi ? 'selected' : ''}" data-plopt="${oi}">${esc(opt)}</button>`;
-  });
+
+  if (q.kind === 'type') {
+    const val = typeof picked === 'string' ? picked : '';
+    html += `<input class="input-field" id="plTypeInput" type="text" value="${esc(val)}" placeholder="Napíšte odpoveď po slovensky…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <div class="kb-grid">`;
+    SK_LETTERS.forEach(function (ch) {
+      html += `<button class="kb-key" data-plletter="${esc(ch)}">${esc(ch)}</button>`;
+    });
+    html += `<button class="kb-key" data-plletter=" ">␣</button>
+      <button class="kb-key" data-plletter="__back__">⌫</button>
+      </div>
+      <div class="muted" style="font-size:12px;">Диакритика проверяется строго — как на реальном экзамене.</div>`;
+  } else {
+    (q.options || []).forEach(function (opt, oi) {
+      html += `<button class="b1-gap-opt ${picked === oi ? 'selected' : ''}" data-plopt="${oi}">${esc(opt)}</button>`;
+    });
+  }
+
   html += `</div>
     <div class="row-gap">
       ${plIdx > 0 ? '<button class="btn secondary" id="plPrev">← Назад</button>' : ''}
-      <button class="btn" id="plNext">${plIdx === total - 1 ? 'Завершить экзамен' : 'Дальше →'}</button>
+      <button class="btn" id="plNext">${plIdx === total - 1 ? 'Сдать экзамен' : 'Дальше →'}</button>
     </div>`;
 
   render(html);
 
   document.getElementById('plQuit').onclick = function () {
     haptic();
-    ask('Выйти из экзамена? Ответы не сохранятся.', function () { screenHome(); });
+    ask('Выйти из экзамена? Ответы не сохранятся.', function () { stopPlacementTimer(); screenHome(); });
   };
-  app.querySelectorAll('[data-plopt]').forEach(function (btn) {
-    btn.onclick = function () {
-      haptic();
-      plAnswers[q.id] = parseInt(btn.getAttribute('data-plopt'), 10);
-      renderPlacement();
-    };
-  });
+  if (q.kind === 'type') {
+    const inp = document.getElementById('plTypeInput');
+    if (inp) {
+      inp.addEventListener('input', function () { plAnswers[q.id] = inp.value; });
+    }
+    app.querySelectorAll('[data-plletter]').forEach(function (btn) {
+      btn.onclick = function () {
+        haptic();
+        const ch = btn.getAttribute('data-plletter');
+        let cur = typeof plAnswers[q.id] === 'string' ? plAnswers[q.id] : '';
+        if (ch === '__back__') cur = cur.slice(0, -1);
+        else cur += ch;
+        plAnswers[q.id] = cur;
+        const field = document.getElementById('plTypeInput');
+        if (field) field.value = cur;
+      };
+    });
+  } else {
+    app.querySelectorAll('[data-plopt]').forEach(function (btn) {
+      btn.onclick = function () {
+        haptic();
+        plAnswers[q.id] = parseInt(btn.getAttribute('data-plopt'), 10);
+        renderPlacement();
+      };
+    });
+  }
   const prevBtn = document.getElementById('plPrev');
   if (prevBtn) prevBtn.onclick = function () { haptic(); plIdx -= 1; renderPlacement(); };
   const nextBtn = document.getElementById('plNext');
   if (nextBtn) nextBtn.onclick = async function () {
-    if (plAnswers[q.id] === undefined) { toast('Выбери один из вариантов'); return; }
+    if (q.kind === 'type') {
+      const field = document.getElementById('plTypeInput');
+      if (field) plAnswers[q.id] = field.value;
+      if (!String(plAnswers[q.id] || '').trim()) { toast('Напиши ответ по-словацки'); return; }
+    } else if (plAnswers[q.id] === undefined) {
+      toast('Выбери один из вариантов');
+      return;
+    }
     haptic();
     if (plIdx < total - 1) {
       plIdx += 1;
@@ -3271,9 +3333,10 @@ function renderPlacement() {
           method: 'POST',
           body: JSON.stringify({ answers: plAnswers }),
         });
+        stopPlacementTimer();
         cache.home = null;
-        confetti();
-        haptic('ok');
+        if (plResult.passed_b1) confetti();
+        haptic(plResult.passed_b1 ? 'ok' : 'warn');
         renderPlacementResult();
       } catch (e) {
         nextBtn.disabled = false;
@@ -3283,7 +3346,7 @@ function renderPlacement() {
   };
   setBack(function () {
     if (plIdx > 0) { plIdx -= 1; renderPlacement(); }
-    else screenHome();
+    else { stopPlacementTimer(); screenHome(); }
   });
 }
 
@@ -3292,15 +3355,20 @@ function renderPlacementResult() {
   if (!r) { screenHome(); return; }
   let html = `
     <div class="center" style="padding:6px 0 4px;">
-      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;">Результат экзамена CEFR</div>
-      <h1 style="margin:6px 0;">Твой уровень: ${esc(r.cefr)}</h1>
-      <div style="font-size:15px;font-weight:650;">${esc(r.title)} · ${esc(r.correct)} из ${esc(r.total)} (${esc(r.percent)}%)</div>
+      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;">Пробный экзамен UNIZA / TUKE</div>
+      <h1 style="margin:6px 0;">${esc(r.correct)} / ${esc(r.total)} б. · ${esc(r.cefr)}</h1>
+      <div style="font-size:15px;font-weight:650;">${esc(r.title)}</div>
     </div>
     <div class="card">
       <p style="font-size:14px;margin-top:0;">${esc(r.summary)}</p>
-      <div class="b1-stage-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">`;
+      <div class="muted" style="font-size:12px;margin-bottom:8px;">Правило сдачи B1: ≥ 60% в сумме и ≥ 50% в каждой из 4 частей.</div>
+      <div class="b1-stage-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">`;
   (r.breakdown || []).forEach(function (b) {
-    html += `<div class="b1-stage"><b>${esc(b.level)}</b><span>${esc(b.correct)} / ${esc(b.total)}</span></div>`;
+    const okPart = (b.percent || 0) >= 50;
+    html += `<div class="b1-stage" style="${okPart ? '' : 'border-color:rgba(251,113,133,.5);'}">
+      <b>${esc(b.level)}</b>
+      <span>${esc(b.correct)} / ${esc(b.total)} б. (${esc(b.percent)}%)</span>
+    </div>`;
   });
   html += `</div></div>
     <button class="btn" id="plApplyLvl">✅ Установить мой уровень: ${esc(r.cefr)}</button>
