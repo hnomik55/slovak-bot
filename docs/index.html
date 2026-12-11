@@ -1327,7 +1327,7 @@ async function screenHome() {
       <div class="card level-card">
         <div class="level-head"><span>Мой уровень</span><span>${esc(home.level)}</span></div>
         <div class="level-chips">${levelChips(home.level, levels, 'homelevel')}</div>
-        <button class="btn secondary" id="bPlacement" style="margin-top:10px;height:44px;font-size:14px;">🎓 Пробный экзамен B1 (UNIZA / TUKE)</button>
+        <button class="btn secondary" id="bPlacement" style="margin-top:10px;height:44px;font-size:14px;">🎓 Пробный экзамен по словацкому (A1–B2)</button>
       </div>
       ${next ? `<button class="btn continue" id="bContinue">▶ Продолжить · ${esc(next.title)}</button>` : ''}
       <div class="grid-btns">
@@ -3355,7 +3355,7 @@ function renderPlacementResult() {
   if (!r) { screenHome(); return; }
   let html = `
     <div class="center" style="padding:6px 0 4px;">
-      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;">Пробный экзамен UNIZA / TUKE</div>
+      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;">Пробный экзамен по словацкому (CEFR)</div>
       <h1 style="margin:6px 0;">${esc(r.correct)} / ${esc(r.total)} б. · ${esc(r.cefr)}</h1>
       <div style="font-size:15px;font-weight:650;">${esc(r.title)}</div>
     </div>

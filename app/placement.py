@@ -21,11 +21,11 @@ from app.utils import add_stats
 EXAM_MINUTES = 20
 
 TEXT_B1_EXAM = (
-    "Univerzitné štúdium na Slovensku je pre mnohých zahraničných študentov atraktívne, "
-    "pretože verejné vysoké školy ponúkajú štúdium v slovenskom jazyku bez školného. "
-    "Podmienkou prijatia na väčšinu technických fakúlt je však úspešné absolvovanie "
-    "jazykovej skúšky na úrovni B1. Uchádzači musia preukázať nielen znalosť gramatiky, "
-    "ale aj schopnosť porozumieť odbornému a bežnému textu. Najčastejšou chybou uchádzačov "
+    "Štúdium aj práca na Slovensku sú pre mnohých ľudí zo zahraničia čoraz atraktívnejšie, "
+    "pretože krajina ponúka kvalitné vzdelanie aj dobré pracovné príležitosti. "
+    "Podmienkou úspešného začiatku je však zvládnutie slovenčiny aspoň na úrovni B1. "
+    "Uchádzači na jazykovej skúške musia preukázať nielen znalosť gramatiky, "
+    "ale aj schopnosť porozumieť bežnému a odbornému textu. Najčastejšou chybou ľudí "
     "zo slovanských krajín býva podcenenie pravopisu, najmä dĺžňov a mäkčeňov, ako aj "
     "nesprávne používanie predložiek. Kto sa na skúšku pripravuje systematicky aspoň "
     "tri mesiace, zvyčajne ju zvládne už na prvý pokus."
@@ -226,15 +226,15 @@ PLACEMENT_QUESTIONS: List[Dict[str, Any]] = [
         "kind": "choice",
         "points": 6,
         "passage": TEXT_B1_EXAM,
-        "prompt": "Prečo je podľa textu štúdium na verejných vysokých školách na Slovensku atraktívne?",
+        "prompt": "Prečo je podľa textu Slovensko pre ľudí zo zahraničia atraktívne?",
         "options": [
-            "Pretože prijímajú všetkých uchádzačov bez jazykovej skúšky.",
-            "Pretože v slovenskom jazyku sa za štúdium neplatí školné.",
-            "Pretože všetky prednášky prebiehajú online v angličtine.",
-            "Pretože študenti automaticky dostávajú vysoké štipendium.",
+            "Pretože na prácu ani štúdium nie je potrebný žiadny cudzí jazyk.",
+            "Pretože ponúka kvalitné vzdelanie aj dobré pracovné príležitosti.",
+            "Pretože všetky kurzy slovenčiny trvajú len jeden týždeň.",
+            "Pretože jazyková skúška sa vôbec nevyžaduje.",
         ],
         "answer": 1,
-        "explain": "В тексте: «ponúkajú štúdium v slovenskom jazyku bez školného» (без платы за обучение).",
+        "explain": "В тексте: «ponúka kvalitné vzdelanie aj dobré pracovné príležitosti».",
     },
     {
         "id": "e16",
@@ -491,15 +491,15 @@ def grade_exam(user_id: int, answers: Dict[str, Any]) -> Dict[str, Any]:
         cefr = "B1"
         title = "Слабый B1 · На грани проходного"
         summary = (
-            "По сумме близко к порогу, но одна из частей ниже 50% (на экзамене UNIZA нужен минимум в каждой части!). "
-            "Подтяни слабую секцию — и в феврале сдашь уверенно."
+            "По сумме близко к порогу, но одна из частей ниже 50% (на реальном экзамене нужен минимум в каждой части!). "
+            "Подтяни слабую секцию — и сдашь уверенно."
             if not passed_b1
             else "Ты уже на слабом B1 и формально проходишь порог 60%, но запас маленький — добей письменный ввод и диакритику."
         )
     elif percent < 88 or writing_pct < 80 or part4_pct < 80:
         cefr = "B1"
         title = "Уверенный B1 · Экзамен СДАН ✅"
-        summary = "Отличный рабочий B1: все 4 части выше порога, ты готов к вступительному экзамену UNIZA / TUKE!"
+        summary = "Отличный рабочий B1: все 4 части выше порога, ты готов к реальному экзамену по словацкому!"
     else:
         cefr = "B2"
         title = "Сильный B2 · Экзамен сдан с запасом 🏆"
