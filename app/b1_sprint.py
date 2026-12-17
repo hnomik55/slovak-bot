@@ -1114,21 +1114,87 @@ def check_simulator(user_id: int, scenario_id: str, given: str, attempt: int = 1
     }
 
 
-def pick_gap_questions(count: int = 5, level: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Отдаёт 5 каверзных вопросов под текущий уровень пользователя (без ответов)."""
-    lvl = (level or "").upper()
+def _dynamic_gap_pool(user_id: Optional[int], level: str) -> List[Dict[str, Any]]:
+    """Собирает пул вопросов из пройденных и текущих уроков пользователя."""
+    content_mod.CONTENT.load()
+    lvl = (level or "A1").upper()
+    done_ids = _lesson_done_set(user_id) if user_id else set()
+
+    # Приоритет 1: уроки, которые ученик уже прошёл (проверяем, не выветрилось ли)
+    # Приоритет 2: уроки текущего уровня
+    lessons = content_mod.lessons_for_level(lvl, user_id) if user_id else [
+        l for l in content_mod.CONTENT.lessons if (l.get("level") or "A2") == lvl
+    ]
+    done_lessons = [l for l in lessons if l.get("id") in done_ids]
+    other_lessons = [l for l in lessons if l.get("id") not in done_ids][:8]
+    selected_lessons = done_lessons + other_lessons
+
+    out: List[Dict[str, Any]] = []
+    for lesson in selected_lessons:
+        lid = lesson.get("id") or ""
+        title = lesson.get("title") or lid
+        for idx, task in enumerate(lesson.get("tasks") or []):
+            if task.get("kind") != "choice":
+                continue
+            opts = list(task.get("options") or [])
+            ans = int(task.get("answer", 0))
+            if len(opts) < 2 or not (0 <= ans < len(opts)):
+                continue
+            out.append(
+                {
+                    "id": "dyn:%s:%d" % (lid, idx),
+                    "level": lesson.get("level") or lvl,
+                    "prompt": task.get("prompt", ""),
+                    "options": opts,
+                    "answer": ans,
+                    "gap": "Пробел по теме «%s» — повтори этот урок, чтобы не путать." % title,
+                    "fix_level": lesson.get("level") or lvl,
+                    "tag": "grammar",
+                }
+            )
+    return out
+
+
+def pick_gap_questions(
+    count: int = 5,
+    level: Optional[str] = None,
+    user_id: Optional[int] = None,
+    exclude_ids: Optional[List[str]] = None,
+) -> List[Dict[str, Any]]:
+    """Отдаёт 5 свежих вопросов: микс из тем, которые ученик проходит, + ловушки уровня."""
+    lvl = (level or "A1").upper()
+    excluded = set(exclude_ids or [])
+
     if lvl == "A1":
-        pool = [q for q in GAP_QUESTIONS if q["level"] == "A1"]
+        static_pool = [q for q in GAP_QUESTIONS if q["level"] == "A1"]
     elif lvl == "A2":
-        pool = [q for q in GAP_QUESTIONS if q["level"] in ("A1", "A2")]
+        static_pool = [q for q in GAP_QUESTIONS if q["level"] in ("A1", "A2")]
     elif lvl in ("B1", "B2"):
-        pool = [q for q in GAP_QUESTIONS if q["level"] in ("A2", "B1")]
+        static_pool = [q for q in GAP_QUESTIONS if q["level"] in ("A2", "B1")]
     else:
-        pool = list(GAP_QUESTIONS)
-    if len(pool) < count:
-        pool = list(GAP_QUESTIONS)
-    random.shuffle(pool)
-    selected = pool[:count]
+        static_pool = list(GAP_QUESTIONS)
+
+    dyn_pool = _dynamic_gap_pool(user_id, lvl)
+
+    fresh_dyn = [q for q in dyn_pool if q["id"] not in excluded]
+    fresh_static = [q for q in static_pool if q["id"] not in excluded]
+
+    random.shuffle(fresh_dyn)
+    random.shuffle(fresh_static)
+
+    # 3 вопроса из реальных пройденных/текущих тем + 2 каверзные ловушки уровня
+    selected: List[Dict[str, Any]] = []
+    selected.extend(fresh_dyn[:3])
+    selected.extend(fresh_static[: max(0, count - len(selected))])
+
+    # Если свежих не хватило (прошли почти всё) — добираем из оставшихся
+    if len(selected) < count:
+        seen = {q["id"] for q in selected}
+        fallback = [q for q in (fresh_dyn[3:] + fresh_static + dyn_pool + static_pool) if q["id"] not in seen]
+        random.shuffle(fallback)
+        selected.extend(fallback[: count - len(selected)])
+
+    random.shuffle(selected)
     return [
         {
             "id": q["id"],
@@ -1136,19 +1202,51 @@ def pick_gap_questions(count: int = 5, level: Optional[str] = None) -> List[Dict
             "prompt": q["prompt"],
             "options": list(q["options"]),
         }
-        for q in selected
+        for q in selected[:count]
     ]
+
+
+def _resolve_gap_question(qid: str) -> Optional[Dict[str, Any]]:
+    """Находит вопрос Детектора пробелов (статический или динамический из урока)."""
+    for q in GAP_QUESTIONS:
+        if q["id"] == qid:
+            return q
+    if qid.startswith("dyn:"):
+        parts = qid.split(":")
+        if len(parts) == 3:
+            lid, raw_idx = parts[1], parts[2]
+            try:
+                idx = int(raw_idx)
+            except ValueError:
+                return None
+            content_mod.CONTENT.load()
+            lesson = content_mod.CONTENT.lesson(lid)
+            if not lesson:
+                return None
+            tasks = lesson.get("tasks") or []
+            if 0 <= idx < len(tasks) and tasks[idx].get("kind") == "choice":
+                t = tasks[idx]
+                return {
+                    "id": qid,
+                    "level": lesson.get("level") or "A1",
+                    "prompt": t.get("prompt", ""),
+                    "options": list(t.get("options") or []),
+                    "answer": int(t.get("answer", 0)),
+                    "gap": "Пробел по теме «%s» — стоит повторить этот урок." % (lesson.get("title") or lid),
+                    "fix_level": lesson.get("level") or "A1",
+                    "tag": "grammar",
+                }
+    return None
 
 
 def grade_gap_detector(user_id: int, answers: Dict[str, Any]) -> Dict[str, Any]:
     """Жёсткая проверка 5 ответов Детектора пробелов."""
-    by_id = {q["id"]: q for q in GAP_QUESTIONS}
     items: List[Dict[str, Any]] = []
     correct = 0
     total = 0
 
     for qid, chosen_raw in (answers or {}).items():
-        q = by_id.get(qid)
+        q = _resolve_gap_question(qid)
         if not q:
             continue
         total += 1

@@ -1123,7 +1123,14 @@ def api_b1_gaps():
     if error:
         return error
     level = (request.args.get("level") or content_mod.user_level(user_id)).upper()
-    return jsonify({"level": level, "questions": b1_sprint.pick_gap_questions(5, level=level)})
+    raw_ex = (request.args.get("exclude") or "").strip()
+    exclude = [x.strip() for x in raw_ex.split(",") if x.strip()][:50]
+    return jsonify(
+        {
+            "level": level,
+            "questions": b1_sprint.pick_gap_questions(5, level=level, user_id=user_id, exclude_ids=exclude),
+        }
+    )
 
 
 @bp.post("/b1/gaps/check")

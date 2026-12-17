@@ -2874,10 +2874,24 @@ function renderB1Sim(scenarios) {
   return html;
 }
 
+function getSeenGaps() {
+  try { return JSON.parse(localStorage.getItem('b1_seen_gaps_v1') || '[]'); } catch (e) { return []; }
+}
+function rememberSeenGaps(qs) {
+  const seen = getSeenGaps();
+  (qs || []).forEach(function (q) {
+    if (q && q.id && seen.indexOf(q.id) === -1) seen.push(q.id);
+  });
+  try { localStorage.setItem('b1_seen_gaps_v1', JSON.stringify(seen.slice(-30))); } catch (e) {}
+}
+
 async function loadB1Gaps() {
   try {
-    const res = await apiFetch('/api/b1/gaps');
+    const ex = getSeenGaps().slice(-25).join(',');
+    const url = '/api/b1/gaps' + (ex ? ('?exclude=' + encodeURIComponent(ex)) : '');
+    const res = await apiFetch(url);
     b1GapQuestions = res.questions || [];
+    rememberSeenGaps(b1GapQuestions);
     b1GapAnswers = {};
     b1GapResult = null;
     renderB1();
