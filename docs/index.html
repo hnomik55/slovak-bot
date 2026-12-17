@@ -2543,6 +2543,7 @@ async function screenB1(tab) {
       b1Data = await apiFetch('/api/b1/roadmap');
       const curLvl = (cache.home && cache.home.level) || (user && user.level) || 'A1';
       if (['A1', 'A2', 'B1'].indexOf(curLvl) !== -1) b1SimLevel = curLvl;
+      b1SimIdx = firstUnsolvedSimIdx(b1Data.scenarios || []);
     }
     renderB1();
   } catch (e) {
@@ -2581,6 +2582,13 @@ function renderB1() {
     btn.onclick = function () {
       haptic();
       b1Tab = btn.getAttribute('data-b1tab');
+      if (b1Tab === 'sim') {
+        b1SimIdx = firstUnsolvedSimIdx((b1Data && b1Data.scenarios) || []);
+        b1SimAttempt = 1;
+        b1SimFeedback = null;
+        b1SimBuffer = '';
+        b1SimShowWords = false;
+      }
       if (b1Tab === 'gaps' && !b1GapQuestions) { loadB1Gaps(); return; }
       renderB1();
     };
@@ -2778,6 +2786,27 @@ function filteredSimScenarios(scenarios) {
   return scenarios.filter(function (s) { return s.level === b1SimLevel; });
 }
 
+function firstUnsolvedSimIdx(scenarios) {
+  const list = filteredSimScenarios(scenarios || []);
+  const solved = getSimSolved();
+  for (let i = 0; i < list.length; i++) {
+    if (!solved[list[i].id]) return i;
+  }
+  return 0;
+}
+
+function nextUnsolvedSimIdx(scenarios, currentIdx) {
+  const list = filteredSimScenarios(scenarios || []);
+  const total = list.length;
+  if (!total) return 0;
+  const solved = getSimSolved();
+  for (let step = 1; step <= total; step++) {
+    const idx = (currentIdx + step) % total;
+    if (!solved[list[idx].id]) return idx;
+  }
+  return (currentIdx + 1) % total;
+}
+
 function renderB1Sim(scenarios) {
   if (!scenarios.length) return `<div class="card">${emptyBlock('🎭', 'Сценариев пока нет', '')}</div>`;
   const solved = getSimSolved();
@@ -2928,6 +2957,11 @@ function attachB1Handlers() {
         screenVocab('dict');
       } else if (act === 'tab:sim') {
         b1Tab = 'sim';
+        b1SimIdx = firstUnsolvedSimIdx((b1Data && b1Data.scenarios) || []);
+        b1SimAttempt = 1;
+        b1SimFeedback = null;
+        b1SimBuffer = '';
+        b1SimShowWords = false;
         renderB1();
       } else if (act === 'tab:gaps') {
         b1Tab = 'gaps';
@@ -2974,7 +3008,7 @@ function attachB1Handlers() {
     btn.onclick = function () {
       haptic();
       b1SimLevel = btn.getAttribute('data-simlvl') || 'ALL';
-      b1SimIdx = 0;
+      b1SimIdx = firstUnsolvedSimIdx((b1Data && b1Data.scenarios) || []);
       b1SimAttempt = 1;
       b1SimFeedback = null;
       b1SimBuffer = '';
@@ -3021,8 +3055,7 @@ function attachB1Handlers() {
   const simNext = document.getElementById('b1SimNext');
   if (simNext) simNext.onclick = function () {
     haptic();
-    const total = filteredSimScenarios(b1Data.scenarios || []).length || 1;
-    b1SimIdx = (b1SimIdx + 1) % total;
+    b1SimIdx = nextUnsolvedSimIdx((b1Data && b1Data.scenarios) || [], b1SimIdx);
     b1SimAttempt = 1;
     b1SimFeedback = null;
     b1SimBuffer = '';
